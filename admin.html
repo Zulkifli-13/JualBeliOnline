@@ -236,9 +236,10 @@
             </section>
 
             <!-- ===============================================================
-                 TAB 3: PENGATURAN TOKO & WHATSAPP
+                 TAB 5: PENGATURAN TOKO & WHATSAPP + KATEGORI MENU
             ================================================================ -->
-            <section id="tab-panel-settings" class="hidden max-w-xl">
+            <section id="tab-panel-settings" class="hidden grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                <!-- Card 1: Pengaturan Toko & WhatsApp -->
                 <form onsubmit="saveStoreSettings(event)" class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 space-y-4 shadow-xs">
                     <h2 class="font-display font-bold text-lg text-slate-900 border-b border-slate-100 pb-3">Pengaturan Toko & WhatsApp Bisnis</h2>
                     
@@ -275,6 +276,27 @@
                         </button>
                     </div>
                 </form>
+
+                <!-- Card 2: Pengaturan Kategori Menu -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 space-y-4 shadow-xs">
+                    <div class="border-b border-slate-100 pb-3">
+                        <h2 class="font-display font-bold text-lg text-slate-900">Pengaturan Kategori Menu</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Tambah atau hapus kategori makanan. Perubahan otomatis muncul pada pilihan menu dan tab halaman pelanggan.</p>
+                    </div>
+
+                    <form onsubmit="addCategoryItem(event)" class="flex gap-2">
+                        <input type="text" id="new-category-input" required placeholder="Nama kategori baru (misal: Kopi & Teh)"
+                            class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white text-sm outline-none">
+                        <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm flex items-center gap-1.5 shrink-0 transition-all active:scale-95">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>Tambah</span>
+                        </button>
+                    </form>
+
+                    <div id="admin-category-list" class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
             </section>
         </main>
     </div>
@@ -303,11 +325,8 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Kategori <span class="text-red-500">*</span></label>
-                        <select id="form-menu-category" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white text-sm outline-none">
-                            <option value="Makanan Berat">Makanan Berat</option>
-                            <option value="Paket Hemat">Paket Hemat</option>
-                            <option value="Camilan">Camilan</option>
-                            <option value="Minuman">Minuman</option>
+                        <select id="form-menu-category" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white text-sm outline-none">
+                            <!-- Rendered dynamically from categories -->
                         </select>
                     </div>
                     <div>
@@ -388,10 +407,13 @@
         // Shared Storage Keys (Terhubung langsung dengan index.html)
         const STORAGE_KEYS = {
             MENU: 'dapur_nusantara_menu_v1',
+            CATEGORIES: 'dapur_nusantara_categories_v1',
             CONFIG: 'dapur_nusantara_config_v1',
             ORDERS: 'dapur_nusantara_orders_v1',
             AUTH: 'dapur_nusantara_admin_session'
         };
+
+        const DEFAULT_CATEGORIES = ['Makanan Berat', 'Paket Hemat', 'Camilan', 'Minuman'];
 
         const DEFAULT_CONFIG = {
             storeName: 'Dapur Nusantara',
@@ -408,13 +430,10 @@
                 price: 22000,
                 rating: '4.9',
                 sold: '540+',
-                available: true,
                 desc: 'Ayam crispy gurih digeprek dengan sambal bawang ulek dadakan, lengkap dengan nasi hangat & lalapan.',
                 image: 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=600&q=80',
-                variants: [
-                    { name: 'Level Pedas', options: ['Tidak Pedas', 'Sedang (Cabai 5)', 'Pedas (Cabai 10)', 'Super Pedas (Cabai 20)'] },
-                    { name: 'Bagian Ayam', options: ['Dada', 'Paha Atas', 'Paha Bawah'] }
-                ]
+                available: true,
+                variants: [{ name: 'Level Pedas', options: ['Tidak Pedas', 'Sedang (Cabai 5)', 'Pedas (Cabai 10)', 'Super Pedas (Cabai 20)'] }]
             },
             {
                 id: 'm2',
@@ -423,12 +442,10 @@
                 price: 25000,
                 rating: '4.8',
                 sold: '410+',
-                available: true,
-                desc: 'Nasi goreng bumbu rempah autentik dengan suwiran ayam, bakso, telur mata sapi, dan kerupuk udang.',
+                desc: 'Nasi goreng bumbu rempah tradisional dengan suwiran ayam, bakso, telur mata sapi, dan kerupuk udang.',
                 image: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=600&q=80',
-                variants: [
-                    { name: 'Tingkat Pedas', options: ['Tidak Pedas', 'Sedang', 'Pedas'] }
-                ]
+                available: true,
+                variants: [{ name: 'Level Pedas', options: ['Tidak Pedas', 'Sedang', 'Pedas'] }]
             },
             {
                 id: 'm3',
@@ -436,13 +453,11 @@
                 category: 'Makanan Berat',
                 price: 20000,
                 rating: '4.9',
-                sold: '620+',
-                available: true,
-                desc: 'Mie kenyal racikan sendiri dengan topping ayam kecap manis gurih, pangsit rebus, dan bakso urat.',
+                sold: '680+',
+                desc: 'Mie kenyal homemade dengan topping ayam kecap manis gurih, sawi hijau, pangsit goreng, dan bakso urat.',
                 image: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=600&q=80',
-                variants: [
-                    { name: 'Penyajian', options: ['Kuah Pisah', 'Kuah Campur', 'Yamin Manis'] }
-                ]
+                available: true,
+                variants: [{ name: 'Kuah', options: ['Kuah Terpisah', 'Kuah Campur'] }]
             },
             {
                 id: 'm4',
@@ -451,96 +466,87 @@
                 price: 28000,
                 rating: '4.9',
                 sold: '320+',
-                available: true,
                 desc: 'Daging ayam pilihan dibakar arang dengan siraman bumbu kacang kental khas Madura & lontong.',
-                image: 'https://images.unsplash.com/photo-1529563021893-cc83c992d75d?auto=format&fit=crop&w=600&q=80',
-                variants: [
-                    { name: 'Karbohidrat', options: ['Pakai Lontong', 'Pakai Nasi Putih', 'Tanpa Lontong/Nasi'] }
-                ]
+                image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=600&q=80',
+                available: true,
+                variants: [{ name: 'Pelengkap', options: ['Pakai Lontong', 'Tanpa Lontong (Full Sate)'] }]
             },
             {
-                id: 'p1',
+                id: 'm5',
                 name: 'Paket Hemat Berdua (2 Geprek + 2 Es Teh)',
                 category: 'Paket Hemat',
                 price: 45000,
                 rating: '5.0',
                 sold: '890+',
+                desc: 'Lebih hemat! 2 porsi Nasi Ayam Geprek Sambal Bawang lengkap dengan 2 gelas Es Teh Manis Jumbo.',
+                image: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=600&q=80',
                 available: true,
-                desc: 'Lebih hemat! 2 porsi Nasi Ayam Geprek Sambal Bawang lengkap dengan 2 gelas Es Teh Manis segar.',
-                image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=600&q=80',
-                variants: [
-                    { name: 'Level Pedas Paket', options: ['Sedang Semua', 'Pedas Semua', '1 Tidak Pedas + 1 Pedas'] }
-                ]
+                variants: [{ name: 'Level Pedas Paket', options: ['Sedang Semua', 'Pedas Semua', '1 Sedang & 1 Pedas'] }]
             },
             {
-                id: 'p2',
-                name: 'Paket Keluarga Rame-Rame (4 Porsi)',
+                id: 'm6',
+                name: 'Paket Keluarga Kenyang (4 Porsi Lengkap)',
                 category: 'Paket Hemat',
                 price: 88000,
                 rating: '4.9',
                 sold: '210+',
+                desc: '2 Ayam Geprek + 2 Nasi Goreng Spesial + 1 Porsi Tahu Walik Crispy + 4 Es Teh Manis.',
+                image: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&q=80',
                 available: true,
-                desc: 'Cocok untuk makan keluarga: 2 Nasi Goreng Spesial + 2 Ayam Geprek + 1 Porsi Dimsum Mix.',
-                image: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=600&q=80',
                 variants: []
             },
             {
-                id: 'c1',
+                id: 'm7',
                 name: 'Dimsum Ayam Udang (Isi 6)',
                 category: 'Camilan',
                 price: 18000,
                 rating: '4.8',
                 sold: '480+',
-                available: true,
-                desc: 'Dimsum kukus lembut penuh daging ayam dan udang segar, disajikan dengan saus chili oil spesial.',
+                desc: 'Dimsum kukus lembut padat daging ayam & udang segar, disajikan dengan saus chili oil spesial.',
                 image: 'https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=600&q=80',
-                variants: [
-                    { name: 'Pilihan Saus', options: ['Chili Oil + Saus Pedas', 'Saus Mentai (+Rp 3.000)'] }
-                ]
+                available: true,
+                variants: [{ name: 'Pilihan Saus', options: ['Chili Oil + Saus Pedas', 'Saus Mentai'] }]
             },
             {
-                id: 'c2',
+                id: 'm8',
                 name: 'Tahu Walik Crispy Sambal Petis',
                 category: 'Camilan',
                 price: 15000,
                 rating: '4.7',
                 sold: '350+',
+                desc: 'Tahu goreng renyah di luar lembut di dalam dengan isian aci gurih, cocok untuk teman santai.',
+                image: 'https://images.unsplash.com/photo-1625938145744-e380515399bf?auto=format&fit=crop&w=600&q=80',
                 available: true,
-                desc: 'Tahu pong dibalik dengan isian adonan ayam gurih yang digoreng renyah di luar, lembut di dalam.',
-                image: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&w=600&q=80',
                 variants: []
             },
             {
-                id: 'd1',
+                id: 'm9',
                 name: 'Es Kopi Susu Gula Aren',
                 category: 'Minuman',
                 price: 16000,
                 rating: '4.9',
-                sold: '750+',
-                available: true,
-                desc: 'Perpaduan espresso arabika pilihan, susu segar creamy, dan manis legit gula aren asli.',
+                sold: '730+',
+                desc: 'Perpaduan espresso arabika pilihan, susu segar creamy, dan gula aren organik asli.',
                 image: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80',
-                variants: [
-                    { name: 'Takaran Es & Gula', options: ['Normal Ice & Sugar', 'Less Sugar', 'Less Ice'] }
-                ]
+                available: true,
+                variants: [{ name: 'Takaran Es & Gula', options: ['Normal Ice & Sugar', 'Less Sugar', 'Less Ice'] }]
             },
             {
-                id: 'd2',
-                name: 'Es Teh Lemon Madu Segar',
+                id: 'm10',
+                name: 'Es Teh Leci Segar',
                 category: 'Minuman',
                 price: 12000,
                 rating: '4.8',
                 sold: '510+',
-                available: true,
-                desc: 'Teh melati seduh segar dengan perasan lemon asli dan madu murni untuk melepas dahaga.',
+                desc: 'Teh melati wangi dingin dengan sirup leci manis dan 2 buah leci utuh yang menyegarkan.',
                 image: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=600&q=80',
-                variants: [
-                    { name: 'Suhu', options: ['Dingin (Es)', 'Hangat'] }
-                ]
+                available: true,
+                variants: []
             }
         ];
 
         let menuList = [];
+        let categoryList = [];
         let storeConfig = { ...DEFAULT_CONFIG };
         let orderLogs = [];
 
@@ -548,7 +554,6 @@
             initSharedData();
             checkAuthSession();
 
-            // Listen to real-time updates from index.html in other tabs
             window.addEventListener('storage', (e) => {
                 if (Object.values(STORAGE_KEYS).includes(e.key)) {
                     initSharedData();
@@ -558,6 +563,14 @@
         });
 
         function initSharedData() {
+            const savedCategories = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
+            if (savedCategories) {
+                categoryList = JSON.parse(savedCategories);
+            } else {
+                categoryList = [...DEFAULT_CATEGORIES];
+                localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categoryList));
+            }
+
             const savedMenu = localStorage.getItem(STORAGE_KEYS.MENU);
             if (savedMenu) {
                 menuList = JSON.parse(savedMenu);
@@ -574,34 +587,37 @@
             }
 
             const savedOrders = localStorage.getItem(STORAGE_KEYS.ORDERS);
-            orderLogs = savedOrders ? JSON.parse(savedOrders) : [];
-            // Pastikan order lama tanpa field status otomatis dianggap 'incoming'
-            orderLogs = orderLogs.map(o => ({
-                ...o,
-                status: o.status || 'incoming'
-            }));
+            if (savedOrders) {
+                orderLogs = JSON.parse(savedOrders).map(order => ({
+                    ...order,
+                    status: order.status || 'incoming'
+                }));
+            } else {
+                orderLogs = [];
+            }
         }
 
-        function formatRupiah(amount) {
-            return new Intl.NumberFormat('id-ID', {
-                style: 'currency',
-                currency: 'IDR',
-                minimumFractionDigits: 0
-            }).format(amount);
+        function formatRupiah(num) {
+            return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
         }
 
-        function showToast(message) {
+        function showToast(msg) {
             const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            toast.className = 'bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 text-xs sm:text-sm font-medium';
-            toast.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i><span>${message}</span>`;
-            container.appendChild(toast);
-            setTimeout(() => toast.remove(), 2500);
+            if (!container) return;
+            const el = document.createElement('div');
+            el.className = 'bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 transition-all duration-300';
+            el.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> <span>${msg}</span>`;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 2600);
         }
 
         // --- AUTHENTICATION ---
         function checkAuthSession() {
-            if (sessionStorage.getItem(STORAGE_KEYS.AUTH) === 'true') {
+            const isAuth = sessionStorage.getItem(STORAGE_KEYS.AUTH) === 'true';
+            if (isAuth) {
                 document.getElementById('login-screen').classList.add('hidden');
                 document.getElementById('dashboard-screen').classList.remove('hidden');
                 document.getElementById('dashboard-screen').classList.add('flex');
@@ -611,13 +627,16 @@
 
         function handleAdminLogin(e) {
             e.preventDefault();
-            const inputPin = document.getElementById('admin-pin-input').value.trim();
-            if (inputPin === storeConfig.adminPin) {
+            const pinInput = document.getElementById('admin-pin-input').value.trim();
+            const errorEl = document.getElementById('login-error');
+
+            if (pinInput === storeConfig.adminPin) {
                 sessionStorage.setItem(STORAGE_KEYS.AUTH, 'true');
-                document.getElementById('login-error').classList.add('hidden');
+                errorEl.classList.add('hidden');
                 checkAuthSession();
+                showToast('Selamat datang di Dashboard Admin!');
             } else {
-                document.getElementById('login-error').classList.remove('hidden');
+                errorEl.classList.remove('hidden');
             }
         }
 
@@ -629,6 +648,7 @@
         // --- DASHBOARD UI & TABS ---
         function refreshAllAdminUI() {
             updateStats();
+            renderCategoryManager();
             renderAdminMenuTable();
             renderAdminOrders();
             populateSettingsForm();
@@ -638,118 +658,220 @@
             const activeMenus = menuList.filter(m => m.available !== false).length;
             const incomingOrders = orderLogs.filter(o => o.status === 'incoming');
             const completedOrders = orderLogs.filter(o => o.status === 'completed');
-            const totalRevenue = completedOrders.reduce((sum, o) => sum + (o.subtotal || 0), 0);
+            const completedRevenue = completedOrders.reduce((sum, o) => sum + (Number(o.subtotal) || 0), 0);
 
             document.getElementById('stat-total-menu').textContent = activeMenus;
             document.getElementById('stat-incoming-orders').textContent = incomingOrders.length;
             document.getElementById('stat-completed-orders').textContent = completedOrders.length;
+            document.getElementById('stat-total-revenue').textContent = formatRupiah(completedRevenue);
+
             document.getElementById('tab-incoming-badge').textContent = incomingOrders.length;
             document.getElementById('tab-completed-badge').textContent = completedOrders.length;
             document.getElementById('tab-order-badge').textContent = orderLogs.length;
-            document.getElementById('stat-total-revenue').textContent = formatRupiah(totalRevenue);
         }
 
         function switchAdminTab(tab) {
-            ['menu', 'incoming', 'completed', 'orders', 'settings'].forEach(t => {
+            const tabs = ['menu', 'incoming', 'completed', 'orders', 'settings'];
+            tabs.forEach(t => {
                 const btn = document.getElementById(`tab-btn-${t}`);
                 const panel = document.getElementById(`tab-panel-${t}`);
                 if (!btn || !panel) return;
+
                 if (t === tab) {
                     btn.className = 'px-4 py-2.5 text-sm font-bold border-b-2 border-brand-600 text-brand-600 whitespace-nowrap transition-colors';
                     panel.classList.remove('hidden');
+                    if (t === 'settings') {
+                        panel.classList.add('grid');
+                    }
                 } else {
                     btn.className = 'px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition-colors';
                     panel.classList.add('hidden');
+                    if (t === 'settings') {
+                        panel.classList.remove('grid');
+                    }
                 }
             });
         }
 
-        // --- MENU CRUD OPERATIONS ---
+        // --- CATEGORY MANAGEMENT ---
+        function renderCategoryManager() {
+            const listEl = document.getElementById('admin-category-list');
+            const selectEl = document.getElementById('form-menu-category');
+            if (!listEl) return;
+
+            listEl.innerHTML = categoryList.map(cat => {
+                const usageCount = menuList.filter(m => m.category === cat).length;
+                return `
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <div>
+                            <p class="font-bold text-sm text-slate-800">${cat}</p>
+                            <p class="text-[11px] text-slate-500">${usageCount} menu menggunakan kategori ini</p>
+                        </div>
+                        <button type="button" onclick="deleteCategoryItem('${cat.replace(/'/g, "\\'")}')"
+                            class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-red-50 text-red-600 border border-slate-200 hover:border-red-200 text-xs font-semibold transition-colors">
+                            <i class="fa-solid fa-trash-can mr-1"></i> Hapus
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            if (selectEl) {
+                const currentVal = selectEl.value;
+                selectEl.innerHTML = categoryList.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+                if (categoryList.includes(currentVal)) {
+                    selectEl.value = currentVal;
+                }
+            }
+        }
+
+        function addCategoryItem(e) {
+            e.preventDefault();
+            const input = document.getElementById('new-category-input');
+            const newCat = input.value.trim();
+            if (!newCat) return;
+
+            if (categoryList.some(c => c.toLowerCase() === newCat.toLowerCase())) {
+                showToast('Kategori tersebut sudah ada!');
+                return;
+            }
+
+            categoryList.push(newCat);
+            localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categoryList));
+            input.value = '';
+            renderCategoryManager();
+            showToast(`Kategori "${newCat}" ditambahkan!`);
+        }
+
+        function deleteCategoryItem(catName) {
+            if (categoryList.length <= 1) {
+                showToast('Minimal harus tersisa 1 kategori!');
+                return;
+            }
+            categoryList = categoryList.filter(c => c !== catName);
+            localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categoryList));
+            renderCategoryManager();
+            showToast(`Kategori "${catName}" dihapus.`);
+        }
+
+        // --- MENU MANAGEMENT ---
         function renderAdminMenuTable() {
             const tbody = document.getElementById('admin-menu-tbody');
-            const query = document.getElementById('admin-menu-search').value.toLowerCase().trim();
+            const search = (document.getElementById('admin-menu-search')?.value || '').toLowerCase().trim();
+            if (!tbody) return;
 
-            const filtered = menuList.filter(m => 
-                m.name.toLowerCase().includes(query) || m.category.toLowerCase().includes(query)
+            const filtered = menuList.filter(m =>
+                !search || m.name.toLowerCase().includes(search) || m.category.toLowerCase().includes(search)
             );
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Tidak ada menu ditemukan.</td></tr>`;
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-10 text-center text-slate-400 text-sm">
+                            Tidak ada menu yang sesuai pencarian.
+                        </td>
+                    </tr>
+                `;
                 return;
             }
 
             tbody.innerHTML = filtered.map(item => {
-                const isAvailable = item.available !== false;
+                const isAvail = item.available !== false;
                 return `
                     <tr class="hover:bg-slate-50/80 transition-colors">
-                        <td class="py-3 px-4">
+                        <td class="py-3.5 px-4">
                             <div class="flex items-center gap-3">
-                                <img src="${item.image}" alt="${item.name}" onerror="this.src='https://placehold.co/100x100/ffedd5/ea580c?text=Menu'" class="w-12 h-12 rounded-xl object-cover bg-slate-100 shrink-0">
-                                <div>
-                                    <p class="font-bold text-slate-900">${item.name}</p>
-                                    <p class="text-xs text-slate-500 line-clamp-1 max-w-xs">${item.desc}</p>
+                                <img src="${item.image}" alt="${item.name}"
+                                    onerror="this.src='https://placehold.co/100x100/ffedd5/ea580c?text=Menu'"
+                                    class="w-12 h-12 rounded-xl object-cover bg-slate-100 shrink-0 border border-slate-200/60">
+                                <div class="min-w-0">
+                                    <p class="font-bold text-slate-900 truncate max-w-[200px] sm:max-w-xs">${item.name}</p>
+                                    <p class="text-xs text-slate-500 truncate max-w-[200px] sm:max-w-xs">${item.desc}</p>
                                 </div>
                             </div>
                         </td>
-                        <td class="py-3 px-4">
+                        <td class="py-3.5 px-4">
                             <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">${item.category}</span>
                         </td>
-                        <td class="py-3 px-4 font-bold text-brand-600">
-                            ${formatRupiah(item.price)}
-                        </td>
-                        <td class="py-3 px-4">
-                            <button onclick="toggleMenuStock('${item.id}')" class="px-2.5 py-1 rounded-full text-xs font-bold transition-colors ${isAvailable ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-red-100 text-red-700 hover:bg-red-200'}">
-                                ${isAvailable ? '● Tersedia' : '● Habis'}
+                        <td class="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap">${formatRupiah(item.price)}</td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <button onclick="toggleMenuAvailability('${item.id}')"
+                                class="px-2.5 py-1 rounded-full text-xs font-bold transition-colors ${
+                                    isAvail
+                                        ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
+                                        : 'bg-red-100 text-red-700 hover:bg-red-200'
+                                }">
+                                ${isAvail ? '● Tersedia' : '✕ Stok Habis'}
                             </button>
                         </td>
-                        <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-                            <button onclick="openMenuFormModal('${item.id}')" class="p-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 transition-colors" title="Edit Menu">
-                                <i class="fa-solid fa-pen-to-square"></i>
-                            </button>
-                            <button onclick="deleteMenuItem('${item.id}')" class="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition-colors" title="Hapus Menu">
-                                <i class="fa-solid fa-trash-can"></i>
-                            </button>
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button onclick="openMenuFormModal('${item.id}')" title="Edit Menu"
+                                    class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-brand-50 text-slate-600 hover:text-brand-600 flex items-center justify-center transition-colors">
+                                    <i class="fa-solid fa-pen text-xs"></i>
+                                </button>
+                                <button onclick="deleteMenuItem('${item.id}')" title="Hapus Menu"
+                                    class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-600 flex items-center justify-center transition-colors">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 `;
             }).join('');
         }
 
-        function toggleMenuStock(id) {
+        function toggleMenuAvailability(id) {
             const idx = menuList.findIndex(m => m.id === id);
-            if (idx > -1) {
-                menuList[idx].available = menuList[idx].available === false ? true : false;
-                localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuList));
-                refreshAllAdminUI();
-                showToast(`Status stok "${menuList[idx].name}" diperbarui!`);
-            }
+            if (idx === -1) return;
+            menuList[idx].available = menuList[idx].available === false ? true : false;
+            localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuList));
+            updateStats();
+            renderAdminMenuTable();
+            showToast(`Status stok "${menuList[idx].name}" diperbarui!`);
         }
 
+        function deleteMenuItem(id) {
+            const target = menuList.find(m => m.id === id);
+            if (!target) return;
+            menuList = menuList.filter(m => m.id !== id);
+            localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuList));
+            updateStats();
+            renderCategoryManager();
+            renderAdminMenuTable();
+            showToast(`Menu "${target.name}" dihapus.`);
+        }
+
+        // --- MENU MODAL (ADD / EDIT + IMAGE UPLOAD) ---
         function openMenuFormModal(editId = null) {
+            renderCategoryManager();
             const modal = document.getElementById('menu-form-modal');
-            const title = document.getElementById('menu-modal-title');
-            document.getElementById('menu-item-form').reset();
+            const titleEl = document.getElementById('menu-modal-title');
+            const form = document.getElementById('menu-item-form');
+            form.reset();
             clearMenuImageInput();
 
             if (editId) {
                 const item = menuList.find(m => m.id === editId);
                 if (!item) return;
-                title.textContent = 'Edit Menu Makanan';
+                titleEl.textContent = 'Edit Menu Makanan';
                 document.getElementById('form-menu-id').value = item.id;
                 document.getElementById('form-menu-name').value = item.name;
-                document.getElementById('form-menu-category').value = item.category;
+                document.getElementById('form-menu-category').value = categoryList.includes(item.category) ? item.category : categoryList[0];
                 document.getElementById('form-menu-price').value = item.price;
                 document.getElementById('form-menu-desc').value = item.desc;
-                document.getElementById('form-menu-image').value = item.image;
-                updateImagePreview(item.image);
+                document.getElementById('form-menu-image').value = item.image || '';
                 document.getElementById('form-menu-available').checked = item.available !== false;
 
+                if (item.image) {
+                    setImagePreview(item.image);
+                }
+
                 if (item.variants && item.variants.length > 0) {
-                    document.getElementById('form-variant-name').value = item.variants[0].name;
-                    document.getElementById('form-variant-options').value = item.variants[0].options.join(', ');
+                    document.getElementById('form-variant-name').value = item.variants[0].name || '';
+                    document.getElementById('form-variant-options').value = (item.variants[0].options || []).join(', ');
                 }
             } else {
-                title.textContent = 'Tambah Menu Baru';
+                titleEl.textContent = 'Tambah Menu Baru';
                 document.getElementById('form-menu-id').value = '';
                 document.getElementById('form-menu-available').checked = true;
             }
@@ -758,28 +880,54 @@
             modal.classList.add('flex');
         }
 
-        // --- IMAGE UPLOAD (AUTO-COMPRESS) & URL PREVIEW HELPERS ---
+        function closeMenuFormModal() {
+            const modal = document.getElementById('menu-form-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function setImagePreview(src) {
+            const wrapper = document.getElementById('image-preview-wrapper');
+            const img = document.getElementById('form-image-preview');
+            const clearBtn = document.getElementById('clear-image-btn');
+            if (!src) {
+                wrapper.classList.add('hidden');
+                clearBtn.classList.add('hidden');
+                img.src = '';
+                return;
+            }
+            img.src = src;
+            wrapper.classList.remove('hidden');
+            clearBtn.classList.remove('hidden');
+        }
+
+        function clearMenuImageInput() {
+            document.getElementById('form-menu-file').value = '';
+            document.getElementById('form-menu-image').value = '';
+            setImagePreview('');
+        }
+
+        function handleMenuImageUrlInput(val) {
+            const trimmed = val.trim();
+            setImagePreview(trimmed);
+        }
+
         function handleMenuImageUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
 
-            if (!file.type.startsWith('image/')) {
-                showToast('File harus berupa gambar (JPG/PNG/WebP)!');
-                return;
-            }
-
             const reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onload = function (e) {
                 const img = new Image();
-                img.onload = function() {
+                img.onload = function () {
                     const canvas = document.createElement('canvas');
-                    const maxWidth = 600;
+                    const MAX_WIDTH = 640;
                     let width = img.width;
                     let height = img.height;
 
-                    if (width > maxWidth) {
-                        height = Math.round((height * maxWidth) / width);
-                        width = maxWidth;
+                    if (width > MAX_WIDTH) {
+                        height = Math.round((height * MAX_WIDTH) / width);
+                        width = MAX_WIDTH;
                     }
 
                     canvas.width = width;
@@ -789,7 +937,7 @@
 
                     const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.78);
                     document.getElementById('form-menu-image').value = compressedDataUrl;
-                    updateImagePreview(compressedDataUrl);
+                    setImagePreview(compressedDataUrl);
                     showToast('Foto berhasil diunggah & dikompres!');
                 };
                 img.src = e.target.result;
@@ -797,68 +945,36 @@
             reader.readAsDataURL(file);
         }
 
-        function handleMenuImageUrlInput(url) {
-            const trimmed = url.trim();
-            if (trimmed) {
-                updateImagePreview(trimmed);
-            } else {
-                clearMenuImageInput();
-            }
-        }
-
-        function updateImagePreview(src) {
-            const wrapper = document.getElementById('image-preview-wrapper');
-            const previewImg = document.getElementById('form-image-preview');
-            const clearBtn = document.getElementById('clear-image-btn');
-
-            if (src && src.trim() !== '') {
-                previewImg.src = src.trim();
-                wrapper.classList.remove('hidden');
-                clearBtn.classList.remove('hidden');
-            } else {
-                clearMenuImageInput();
-            }
-        }
-
-        function clearMenuImageInput() {
-            document.getElementById('form-menu-image').value = '';
-            const fileInput = document.getElementById('form-menu-file');
-            if (fileInput) fileInput.value = '';
-            document.getElementById('form-image-preview').src = '';
-            document.getElementById('image-preview-wrapper').classList.add('hidden');
-            document.getElementById('clear-image-btn').classList.add('hidden');
-        }
-
-        function closeMenuFormModal() {
-            const modal = document.getElementById('menu-form-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
         function saveMenuItem(e) {
             e.preventDefault();
             const id = document.getElementById('form-menu-id').value;
             const name = document.getElementById('form-menu-name').value.trim();
             const category = document.getElementById('form-menu-category').value;
-            const price = parseInt(document.getElementById('form-menu-price').value, 10);
+            const price = Number(document.getElementById('form-menu-price').value) || 0;
             const desc = document.getElementById('form-menu-desc').value.trim();
-            const image = document.getElementById('form-menu-image').value.trim() || 'https://placehold.co/600x450/ffedd5/ea580c?text=Menu+Spesial';
+            const rawImage = document.getElementById('form-menu-image').value.trim();
+            const image = rawImage || 'https://placehold.co/600x450/ffedd5/ea580c?text=' + encodeURIComponent(name);
             const available = document.getElementById('form-menu-available').checked;
 
             const varName = document.getElementById('form-variant-name').value.trim();
             const varOptsRaw = document.getElementById('form-variant-options').value.trim();
             let variants = [];
             if (varName && varOptsRaw) {
-                const opts = varOptsRaw.split(',').map(s => s.trim()).filter(Boolean);
-                if (opts.length > 0) variants.push({ name: varName, options: opts });
+                const options = varOptsRaw.split(',').map(s => s.trim()).filter(Boolean);
+                if (options.length > 0) {
+                    variants.push({ name: varName, options });
+                }
             }
 
             if (id) {
                 const idx = menuList.findIndex(m => m.id === id);
                 if (idx > -1) {
-                    menuList[idx] = { ...menuList[idx], name, category, price, desc, image, available, variants };
+                    menuList[idx] = {
+                        ...menuList[idx],
+                        name, category, price, desc, image, available, variants
+                    };
                 }
-                showToast('Menu berhasil diperbarui!');
+                showToast(`Menu "${name}" berhasil diperbarui!`);
             } else {
                 menuList.unshift({
                     id: 'm_' + Date.now(),
@@ -872,93 +988,88 @@
                     available,
                     variants
                 });
-                showToast('Menu baru ditambahkan ke toko!');
+                showToast(`Menu baru "${name}" ditambahkan!`);
             }
 
             localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuList));
             closeMenuFormModal();
-            refreshAllAdminUI();
+            updateStats();
+            renderCategoryManager();
+            renderAdminMenuTable();
         }
 
-        function deleteMenuItem(id) {
-            menuList = menuList.filter(m => m.id !== id);
-            localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuList));
-            refreshAllAdminUI();
-            showToast('Menu berhasil dihapus');
-        }
+        // --- ORDERS MANAGEMENT (INCOMING, COMPLETED, HISTORY) ---
+        function buildOrderCardHTML(order, mode) {
+            const itemsHtml = (order.items || []).map(it => `
+                <div class="flex justify-between text-xs py-1 border-b border-slate-100 last:border-0">
+                    <div>
+                        <span class="font-semibold text-slate-800">${it.qty}x ${it.name}</span>
+                        ${it.variant ? `<span class="text-slate-500"> (${it.variant})</span>` : ''}
+                        ${it.note ? `<p class="text-[11px] text-slate-400 italic">"${it.note}"</p>` : ''}
+                    </div>
+                    <span class="font-semibold text-slate-700 shrink-0 ml-2">${formatRupiah(it.price * it.qty)}</span>
+                </div>
+            `).join('');
 
-        // --- ORDER WORKFLOW (INCOMING, COMPLETED, ALL HISTORY) ---
-        function buildOrderCardHTML(order, originalIndex, mode) {
             let statusBadge = '';
-            if (mode === 'history') {
-                if (order.status === 'completed') {
-                    statusBadge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 ml-1">✓ Selesai</span>`;
-                } else if (order.status === 'cancelled') {
-                    statusBadge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700 ml-1">✕ Dibatalkan</span>`;
-                } else {
-                    statusBadge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-700 ml-1">● Menunggu</span>`;
-                }
+            if (order.status === 'completed') {
+                statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">✓ Selesai</span>';
+            } else if (order.status === 'cancelled') {
+                statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700">✕ Dibatalkan</span>';
+            } else {
+                statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700">● Menunggu</span>';
             }
 
             let actionButtons = '';
             if (mode === 'incoming') {
                 actionButtons = `
-                    <button onclick="markOrderCompleted(${originalIndex})" title="Selesaikan Pesanan (Masuk Omzet)"
-                        class="w-8 h-8 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-600 hover:text-white flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-check text-xs"></i>
-                    </button>
-                    <button onclick="cancelIncomingOrder(${originalIndex})" title="Batalkan & Hapus dari Pesanan Masuk"
-                        class="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-600 text-red-600 hover:text-white flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-trash-can text-xs"></i>
-                    </button>
-                `;
-            } else if (mode === 'completed') {
-                actionButtons = `
-                    <button onclick="revertOrderToIncoming(${originalIndex})" title="Kembalikan ke Pesanan Masuk"
-                        class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-rotate-left text-xs"></i>
-                    </button>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="completeOrder('${order.id}')" title="Selesaikan Pesanan"
+                            class="w-8 h-8 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-600 hover:text-white border border-emerald-200 flex items-center justify-center transition-colors">
+                            <i class="fa-solid fa-check text-xs"></i>
+                        </button>
+                        <button onclick="cancelOrder('${order.id}')" title="Batalkan / Hapus dari Antrean"
+                            class="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 flex items-center justify-center transition-colors">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
                 `;
             } else if (mode === 'history') {
                 actionButtons = `
-                    <button onclick="deleteSingleOrder(${originalIndex})" title="Hapus permanen dari riwayat"
-                        class="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    <button onclick="deleteOrderPermanent('${order.id}')" title="Hapus Permanen dari Riwayat"
+                        class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold flex items-center gap-1 transition-colors">
+                        <i class="fa-solid fa-trash-can text-[11px]"></i> Hapus
                     </button>
                 `;
             }
 
             return `
-                <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-3 ${order.status === 'cancelled' && mode === 'history' ? 'opacity-75' : ''}">
-                    <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
-                        <div>
-                            <div class="flex flex-wrap items-center gap-1">
-                                <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-brand-50 text-brand-600">${order.orderType}</span>
-                                ${statusBadge}
+                <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2.5 py-0.5 rounded-lg bg-brand-50 text-brand-700 text-[11px] font-bold">${order.orderType}</span>
+                                ${mode === 'history' ? statusBadge : ''}
                             </div>
-                            <h4 class="font-display font-bold text-base text-slate-900 mt-1">${order.custName}</h4>
-                            <p class="text-xs text-slate-500">${order.custPhone} • ${order.orderDate}</p>
+                            <div class="flex items-center gap-2">
+                                <span class="font-display font-extrabold text-base text-emerald-600">${formatRupiah(order.subtotal)}</span>
+                                ${actionButtons}
+                            </div>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <span class="font-display font-extrabold text-base text-emerald-600 mr-1">${formatRupiah(order.subtotal)}</span>
-                            ${actionButtons}
+
+                        <h4 class="font-bold text-slate-900 text-base">${order.custName}</h4>
+                        <p class="text-xs text-slate-500 mb-3">${order.custPhone} • ${order.orderDate}</p>
+
+                        <div class="bg-slate-50 rounded-xl p-3 space-y-1 mb-3">
+                            ${itemsHtml}
                         </div>
                     </div>
 
-                    <div class="space-y-1.5 text-xs">
-                        ${order.items.map(i => `
-                            <div class="flex justify-between">
-                                <span class="text-slate-700 font-medium">${i.qty}x ${i.name} ${i.variant ? `(${i.variant})` : ''}</span>
-                                <span class="text-slate-600 font-semibold">${formatRupiah(i.price * i.qty)}</span>
-                            </div>
-                        `).join('')}
-                    </div>
-
-                    <div class="pt-2 border-t border-slate-100 text-xs text-slate-600 space-y-1">
-                        <p><strong>Jadwal:</strong> ${order.scheduleText}</p>
-                        ${order.custAddress ? `<p><strong>Alamat:</strong> ${order.custAddress}</p>` : ''}
-                        <p><strong>Pembayaran:</strong> ${order.custPayment}</p>
-                        ${order.custNote ? `<p class="text-brand-600"><strong>Catatan:</strong> ${order.custNote}</p>` : ''}
+                    <div class="text-xs text-slate-600 space-y-1 pt-2 border-t border-slate-100">
+                        <p><strong class="text-slate-800">Jadwal:</strong> ${order.scheduleText || 'Secepatnya'}</p>
+                        ${order.custAddress ? `<p><strong class="text-slate-800">Alamat:</strong> ${order.custAddress}</p>` : ''}
+                        <p><strong class="text-slate-800">Pembayaran:</strong> ${order.custPayment}</p>
+                        ${order.custNote ? `<p><strong class="text-slate-800">Catatan:</strong> ${order.custNote}</p>` : ''}
                     </div>
                 </div>
             `;
@@ -969,109 +1080,87 @@
             const completedContainer = document.getElementById('admin-completed-list');
             const historyContainer = document.getElementById('admin-orders-list');
 
-            const incomingItems = orderLogs.map((o, idx) => ({ o, idx })).filter(x => x.o.status === 'incoming');
-            const completedItems = orderLogs.map((o, idx) => ({ o, idx })).filter(x => x.o.status === 'completed');
+            const incoming = orderLogs.filter(o => o.status === 'incoming');
+            const completed = orderLogs.filter(o => o.status === 'completed');
 
-            // 1. Render Tab Pesanan Masuk
-            if (incomingItems.length === 0) {
-                incomingContainer.innerHTML = `
-                    <div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-10 text-center">
-                        <i class="fa-solid fa-bell-concierge text-3xl text-slate-300 mb-2"></i>
-                        <p class="font-bold text-slate-700">Tidak ada pesanan masuk yang menunggu</p>
-                        <p class="text-xs text-slate-500 mt-1">Pesanan baru dari pelanggan akan muncul otomatis di sini.</p>
-                    </div>
-                `;
-            } else {
-                incomingContainer.innerHTML = incomingItems.map(x => buildOrderCardHTML(x.o, x.idx, 'incoming')).join('');
+            if (incomingContainer) {
+                incomingContainer.innerHTML = incoming.length > 0
+                    ? incoming.map(o => buildOrderCardHTML(o, 'incoming')).join('')
+                    : `<div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-slate-400 text-sm">Belum ada pesanan masuk saat ini.</div>`;
             }
 
-            // 2. Render Tab Pesanan Selesai
-            if (completedItems.length === 0) {
-                completedContainer.innerHTML = `
-                    <div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-10 text-center">
-                        <i class="fa-solid fa-circle-check text-3xl text-slate-300 mb-2"></i>
-                        <p class="font-bold text-slate-700">Belum ada pesanan selesai</p>
-                        <p class="text-xs text-slate-500 mt-1">Centang pesanan pada tab Pesanan Masuk untuk memindahkannya ke sini dan menghitung omzet.</p>
-                    </div>
-                `;
-            } else {
-                completedContainer.innerHTML = completedItems.map(x => buildOrderCardHTML(x.o, x.idx, 'completed')).join('');
+            if (completedContainer) {
+                completedContainer.innerHTML = completed.length > 0
+                    ? completed.map(o => buildOrderCardHTML(o, 'completed')).join('')
+                    : `<div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-slate-400 text-sm">Belum ada pesanan yang ditandai selesai.</div>`;
             }
 
-            // 3. Render Tab Riwayat Pesanan (Semua Status)
-            if (orderLogs.length === 0) {
-                historyContainer.innerHTML = `
-                    <div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-10 text-center">
-                        <i class="fa-solid fa-receipt text-3xl text-slate-300 mb-2"></i>
-                        <p class="font-bold text-slate-700">Belum ada riwayat pesanan</p>
-                        <p class="text-xs text-slate-500 mt-1">Seluruh pesanan masuk, selesai, dan dibatalkan akan dirangkum di sini.</p>
-                    </div>
-                `;
-            } else {
-                historyContainer.innerHTML = orderLogs.map((o, idx) => buildOrderCardHTML(o, idx, 'history')).join('');
+            if (historyContainer) {
+                historyContainer.innerHTML = orderLogs.length > 0
+                    ? orderLogs.map(o => buildOrderCardHTML(o, 'history')).join('')
+                    : `<div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-slate-400 text-sm">Belum ada riwayat pesanan tercatat.</div>`;
             }
         }
 
-        function markOrderCompleted(index) {
-            if (orderLogs[index]) {
-                orderLogs[index].status = 'completed';
-                localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orderLogs));
-                refreshAllAdminUI();
-                showToast('Pesanan ditandai Selesai & masuk ke Estimasi Omzet!');
-            }
+        function completeOrder(orderId) {
+            const idx = orderLogs.findIndex(o => o.id === orderId);
+            if (idx === -1) return;
+            orderLogs[idx].status = 'completed';
+            localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orderLogs));
+            updateStats();
+            renderAdminOrders();
+            showToast('Pesanan ditandai selesai & masuk ke Omzet!');
         }
 
-        function cancelIncomingOrder(index) {
-            if (orderLogs[index]) {
-                orderLogs[index].status = 'cancelled';
-                localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orderLogs));
-                refreshAllAdminUI();
-                showToast('Pesanan dihapus dari Pesanan Masuk (tercatat Dibatalkan di Riwayat)');
-            }
+        function cancelOrder(orderId) {
+            const idx = orderLogs.findIndex(o => o.id === orderId);
+            if (idx === -1) return;
+            orderLogs[idx].status = 'cancelled';
+            localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orderLogs));
+            updateStats();
+            renderAdminOrders();
+            showToast('Pesanan dibatalkan & dipindahkan ke Riwayat.');
         }
 
-        function revertOrderToIncoming(index) {
-            if (orderLogs[index]) {
-                orderLogs[index].status = 'incoming';
-                localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orderLogs));
-                refreshAllAdminUI();
-                showToast('Pesanan dikembalikan ke Pesanan Masuk');
-            }
-        }
-
-        function deleteSingleOrder(index) {
-            if (index >= 0 && index < orderLogs.length) {
-                orderLogs.splice(index, 1);
-                localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orderLogs));
-                refreshAllAdminUI();
-                showToast('Riwayat pesanan dihapus');
-            }
+        function deleteOrderPermanent(orderId) {
+            orderLogs = orderLogs.filter(o => o.id !== orderId);
+            localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orderLogs));
+            updateStats();
+            renderAdminOrders();
+            showToast('Log pesanan dihapus dari riwayat.');
         }
 
         function clearOrderHistory() {
             orderLogs = [];
             localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orderLogs));
-            refreshAllAdminUI();
-            showToast('Seluruh riwayat pesanan dibersihkan');
+            updateStats();
+            renderAdminOrders();
+            showToast('Semua riwayat pesanan telah dibersihkan.');
         }
 
         // --- STORE SETTINGS ---
         function populateSettingsForm() {
-            document.getElementById('setting-store-name').value = storeConfig.storeName;
-            document.getElementById('setting-wa-number').value = storeConfig.waNumber;
-            document.getElementById('setting-store-status').value = storeConfig.isOpen ? 'open' : 'closed';
-            document.getElementById('setting-admin-pin').value = storeConfig.adminPin;
+            const nameInput = document.getElementById('setting-store-name');
+            const waInput = document.getElementById('setting-wa-number');
+            const statusSelect = document.getElementById('setting-store-status');
+            const pinInput = document.getElementById('setting-admin-pin');
+
+            if (nameInput) nameInput.value = storeConfig.storeName || '';
+            if (waInput) waInput.value = storeConfig.waNumber || '';
+            if (statusSelect) statusSelect.value = storeConfig.isOpen ? 'open' : 'closed';
+            if (pinInput) pinInput.value = storeConfig.adminPin || '1234';
         }
 
         function saveStoreSettings(e) {
             e.preventDefault();
-            storeConfig.storeName = document.getElementById('setting-store-name').value.trim();
-            storeConfig.waNumber = document.getElementById('setting-wa-number').value.replace(/\D/g, '');
-            storeConfig.isOpen = document.getElementById('setting-store-status').value === 'open';
-            storeConfig.adminPin = document.getElementById('setting-admin-pin').value.trim() || '1234';
+            const storeName = document.getElementById('setting-store-name').value.trim();
+            const waNumber = document.getElementById('setting-wa-number').value.replace(/\D/g, '');
+            const isOpen = document.getElementById('setting-store-status').value === 'open';
+            const adminPin = document.getElementById('setting-admin-pin').value.trim() || '1234';
 
+            storeConfig = { storeName, waNumber, isOpen, adminPin };
             localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
-            showToast('Pengaturan toko tersimpan & langsung aktif di halaman pelanggan!');
+            showToast('Pengaturan toko & WhatsApp berhasil disimpan!');
         }
     </script>
 </body>
