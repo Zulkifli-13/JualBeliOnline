@@ -20,12 +20,12 @@
                     },
                     colors: {
                         brand: {
-                            50: 'var(--brand-50, #fff7ed)',
-                            100: 'var(--brand-100, #ffedd5)',
-                            200: 'var(--brand-200, #fed7aa)',
-                            500: 'var(--brand-500, #f97316)',
-                            600: 'var(--brand-600, #ea580c)',
-                            700: 'var(--brand-700, #c2410c)',
+                            50: 'rgb(var(--brand-50-rgb) / <alpha-value>)',
+                            100: 'rgb(var(--brand-100-rgb) / <alpha-value>)',
+                            200: 'rgb(var(--brand-200-rgb) / <alpha-value>)',
+                            500: 'rgb(var(--brand-500-rgb) / <alpha-value>)',
+                            600: 'rgb(var(--brand-600-rgb) / <alpha-value>)',
+                            700: 'rgb(var(--brand-700-rgb) / <alpha-value>)',
                         }
                     }
                 }
@@ -34,14 +34,14 @@
     </script>
     <style>
         :root {
-            --brand-50: #fff7ed;
-            --brand-100: #ffedd5;
-            --brand-200: #fed7aa;
-            --brand-500: #f97316;
-            --brand-600: #ea580c;
-            --brand-700: #c2410c;
-            --banner-start: #ea580c;
-            --banner-end: #9a3412;
+            --brand-50-rgb: 255 247 237;
+            --brand-100-rgb: 255 237 213;
+            --brand-200-rgb: 254 215 170;
+            --brand-500-rgb: 249 115 22;
+            --brand-600-rgb: 234 88 12;
+            --brand-700-rgb: 194 65 12;
+            --banner-start: rgb(234, 88, 12);
+            --banner-end: rgb(154, 52, 18);
         }
         .no-scrollbar::-webkit-scrollbar {
             display: none;
@@ -579,12 +579,11 @@
                 b: num & 255
             };
         }
-
-        function mixRgb(c1, c2, weight) {
+        function mixRgbChannels(c1, c2, weight) {
             const r = Math.round(c1.r * (1 - weight) + c2.r * weight);
             const g = Math.round(c1.g * (1 - weight) + c2.g * weight);
             const b = Math.round(c1.b * (1 - weight) + c2.b * weight);
-            return `rgb(${r}, ${g}, ${b})`;
+            return `${r} ${g} ${b}`;
         }
 
         function generatePaletteFromHex(rawColor) {
@@ -595,28 +594,29 @@
             const base = hexToRgb(hex);
             const white = { r: 255, g: 255, b: 255 };
             const black = { r: 15, g: 23, b: 42 };
+            const endChannels = mixRgbChannels(base, black, 0.34).split(' ');
 
             return {
-                50: mixRgb(base, white, 0.92),
-                100: mixRgb(base, white, 0.84),
-                200: mixRgb(base, white, 0.68),
-                500: mixRgb(base, white, 0.12),
-                600: `rgb(${base.r}, ${base.g}, ${base.b})`,
-                700: mixRgb(base, black, 0.22),
+                50: mixRgbChannels(base, white, 0.92),
+                100: mixRgbChannels(base, white, 0.84),
+                200: mixRgbChannels(base, white, 0.68),
+                500: mixRgbChannels(base, white, 0.12),
+                600: `${base.r} ${base.g} ${base.b}`,
+                700: mixRgbChannels(base, black, 0.22),
                 bannerStart: `rgb(${base.r}, ${base.g}, ${base.b})`,
-                bannerEnd: mixRgb(base, black, 0.34)
+                bannerEnd: `rgb(${endChannels[0]}, ${endChannels[1]}, ${endChannels[2]})`
             };
         }
 
         function applyStoreTheme(colorKey) {
             const palette = generatePaletteFromHex(colorKey);
             const root = document.documentElement;
-            root.style.setProperty('--brand-50', palette[50]);
-            root.style.setProperty('--brand-100', palette[100]);
-            root.style.setProperty('--brand-200', palette[200]);
-            root.style.setProperty('--brand-500', palette[500]);
-            root.style.setProperty('--brand-600', palette[600]);
-            root.style.setProperty('--brand-700', palette[700]);
+            root.style.setProperty('--brand-50-rgb', palette[50]);
+            root.style.setProperty('--brand-100-rgb', palette[100]);
+            root.style.setProperty('--brand-200-rgb', palette[200]);
+            root.style.setProperty('--brand-500-rgb', palette[500]);
+            root.style.setProperty('--brand-600-rgb', palette[600]);
+            root.style.setProperty('--brand-700-rgb', palette[700]);
             root.style.setProperty('--banner-start', palette.bannerStart);
             root.style.setProperty('--banner-end', palette.bannerEnd);
         }
