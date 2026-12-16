@@ -1393,19 +1393,30 @@
 
         window.addEventListener('storage', (e) => {
             if ([STORAGE_KEYS.MENU, STORAGE_KEYS.CATEGORIES, STORAGE_KEYS.CONFIG].includes(e.key)) {
-                loadStoreData();
-                applyStoreBranding();
-                renderCategoryTabs();
-                renderMenuGrid();
-                updateScheduleConstraints();
+                refreshAllCustomerViews();
             }
         });
 
+        window.addEventListener('focus', () => {
+            refreshAllCustomerViews();
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                refreshAllCustomerViews();
+            }
+        });
+
+        function refreshAllCustomerViews() {
+            loadStoreData();
+            applyStoreBranding();
+            renderCategoryTabs();
+            renderMenuGrid();
+            updateScheduleConstraints();
+        }
+
         // Boot Customer App
-        loadStoreData();
-        applyStoreBranding();
-        renderCategoryTabs();
-        renderMenuGrid();
+        refreshAllCustomerViews();
         updateCartUI();
     </script>
 </body>
