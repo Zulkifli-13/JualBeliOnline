@@ -185,11 +185,11 @@
     <!-- =====================================================================
          MODAL: PILIH VARIAN & CATATAN MENU
     ====================================================================== -->
-    <div id="product-detail-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs sm:p-4">
+    <div id="product-detail-modal" onclick="if(event.target === this) closeProductDetailModal()" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs sm:p-4">
         <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
             <div class="relative h-48 bg-slate-100 shrink-0">
                 <img id="detail-modal-img" src="" alt="" class="w-full h-full object-cover">
-                <button onclick="closeProductDetailModal()" class="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center backdrop-blur-xs">
+                <button type="button" onclick="closeProductDetailModal()" class="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center backdrop-blur-xs">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
@@ -884,10 +884,11 @@
             grid.innerHTML = filtered.map(item => {
                 const prepLabel = formatPrepDurationLabel(item);
                 const isSoldOut = !item.available;
+                const safeId = String(item.id).replace(/"/g, '&quot;');
 
                 return `
-                    <div onclick="${isSoldOut ? '' : `openProductDetailModal('${item.id}')`}"
-                        class="group bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-lg transition-all flex flex-col justify-between ${isSoldOut ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'}">
+                    <div data-menu-card-id="${safeId}" data-sold-out="${isSoldOut ? 'true' : 'false'}"
+                        class="menu-card-item group bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-lg transition-all flex flex-col justify-between ${isSoldOut ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'}">
                         <div>
                             <div class="relative h-44 bg-slate-100 overflow-hidden">
                                 <img src="${item.image}" alt="${item.name}"
@@ -918,14 +919,13 @@
 
                         <div class="px-4 pb-4 pt-2 flex items-center justify-between gap-2">
                             <span class="font-display font-extrabold text-base text-brand-600">${formatRupiah(item.price)}</span>
-                            <button type="button" ${isSoldOut ? 'disabled' : ''}
-                                onclick="event.stopPropagation(); ${isSoldOut ? '' : `openProductDetailModal('${item.id}')`}"
-                                class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                            <button type="button" ${isSoldOut ? 'disabled' : ''} data-order-menu-id="${safeId}"
+                                class="btn-order-menu px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
                                     isSoldOut
                                     ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
                                     : 'bg-brand-50 hover:bg-brand-600 text-brand-600 hover:text-white'
                                 }">
-                                <i class="fa-solid fa-plus mr-1"></i> Pesan
+                                <i class="fa-solid fa-plus mr-1 pointer-events-none"></i> Pesan
                             </button>
                         </div>
                     </div>
@@ -933,11 +933,30 @@
             }).join('');
         }
 
+        // Event delegation for clicking any menu card or "Pesan" button
+        document.getElementById('menu-grid-container').addEventListener('click', function (e) {
+            const orderBtn = e.target.closest('.btn-order-menu');
+            if (orderBtn) {
+                e.stopPropagation();
+                if (orderBtn.disabled) return;
+                const menuId = orderBtn.getAttribute('data-order-menu-id');
+                if (menuId) openProductDetailModal(menuId);
+                return;
+            }
+
+            const card = e.target.closest('.menu-card-item');
+            if (card) {
+                if (card.getAttribute('data-sold-out') === 'true') return;
+                const menuId = card.getAttribute('data-menu-card-id');
+                if (menuId) openProductDetailModal(menuId);
+            }
+        });
+
         // =====================================================================
         // PRODUCT DETAIL MODAL
         // =====================================================================
         function openProductDetailModal(id) {
-            const item = menuItems.find(m => m.id === id);
+            const item = menuItems.find(m => String(m.id) === String(id));
             if (!item || !item.available) return;
 
             currentModalItem = item;
