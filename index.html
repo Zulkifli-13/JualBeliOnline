@@ -624,11 +624,29 @@
         // =====================================================================
         // DATA SYNCHRONIZATION WITH ADMIN PANEL
         // =====================================================================
+        function normalizeMenuItemData(raw) {
+            return {
+                ...raw,
+                id: String(raw.id || ('menu_' + Math.random().toString(36).slice(2, 8))),
+                description: raw.description !== undefined ? raw.description : (raw.desc || ''),
+                available: raw.available !== undefined ? Boolean(raw.available) : (raw.isAvailable !== undefined ? Boolean(raw.isAvailable) : true),
+                prepTime: Number(raw.prepTime || 0),
+                prepUnit: raw.prepUnit || 'minutes'
+            };
+        }
+
         function loadStoreData() {
             const savedMenu = localStorage.getItem(STORAGE_KEYS.MENU);
             if (savedMenu) {
                 try {
-                    menuItems = JSON.parse(savedMenu);
+                    const parsed = JSON.parse(savedMenu);
+                    if (Array.isArray(parsed)) {
+                        menuItems = parsed.map(normalizeMenuItemData);
+                        // Persist migrated schema back to localStorage so old items never break
+                        localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
+                    } else {
+                        menuItems = [...DEFAULT_MENU_ITEMS];
+                    }
                 } catch (e) {
                     menuItems = [...DEFAULT_MENU_ITEMS];
                 }
@@ -860,9 +878,10 @@
 
             const filtered = menuItems.filter(item => {
                 const matchCat = activeCategory === 'Semua' || item.category === activeCategory;
+                const descText = item.description || '';
                 const matchSearch = !searchQuery ||
                     item.name.toLowerCase().includes(searchQuery) ||
-                    item.description.toLowerCase().includes(searchQuery);
+                    descText.toLowerCase().includes(searchQuery);
                 return matchCat && matchSearch;
             });
 
@@ -883,8 +902,9 @@
 
             grid.innerHTML = filtered.map(item => {
                 const prepLabel = formatPrepDurationLabel(item);
-                const isSoldOut = !item.available;
+                const isSoldOut = item.available === false;
                 const safeId = String(item.id).replace(/"/g, '&quot;');
+                const descText = item.description || '';
 
                 return `
                     <div data-menu-card-id="${safeId}" data-sold-out="${isSoldOut ? 'true' : 'false'}"
@@ -913,7 +933,7 @@
 
                             <div class="p-4 pb-2">
                                 <h4 class="font-display font-bold text-base text-slate-900 group-hover:text-brand-600 transition-colors line-clamp-1">${item.name}</h4>
-                                <p class="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">${item.description}</p>
+                                <p class="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">${descText}</p>
                             </div>
                         </div>
 
