@@ -1950,6 +1950,22 @@
             }
         });
 
+        window.addEventListener('focus', () => {
+            loadAllData();
+            if (sessionStorage.getItem(STORAGE_KEYS.AUTH) === 'true') {
+                updateDashboardUI();
+            }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                loadAllData();
+                if (sessionStorage.getItem(STORAGE_KEYS.AUTH) === 'true') {
+                    updateDashboardUI();
+                }
+            }
+        });
+
         // Boot Admin App
         loadAllData();
         applyAdminBranding();
