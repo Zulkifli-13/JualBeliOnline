@@ -1067,11 +1067,12 @@
                     prepMinutes
                 });
             }
+            const addedItemName = currentModalItem.name;
 
             saveCart();
             updateCartUI();
             closeProductDetailModal();
-            showToast(`"${currentModalItem.name}" ditambahkan ke keranjang!`);
+            showToast(`"${addedItemName}" ditambahkan ke keranjang!`);
         }
 
         // =====================================================================
