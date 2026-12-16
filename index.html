@@ -805,6 +805,18 @@
             const item = MENU_ITEMS.find(m => m.id === itemId);
             if (!item || item.available === false) return;
 
+            state.activeModalItem = item;
+            state.activeModalQty = 1;
+
+            // Isi detail produk ke dalam modal
+            document.getElementById('modal-product-img').src = item.image;
+            document.getElementById('modal-product-category').textContent = item.category;
+            document.getElementById('modal-product-name').textContent = item.name;
+            document.getElementById('modal-product-price').textContent = formatRupiah(item.price);
+            document.getElementById('modal-product-desc').textContent = item.desc;
+            document.getElementById('modal-qty-display').textContent = '1';
+            document.getElementById('modal-item-note').value = '';
+
             // Render variants if available
             const variantsContainer = document.getElementById('modal-variants-container');
             if (item.variants && item.variants.length > 0) {
