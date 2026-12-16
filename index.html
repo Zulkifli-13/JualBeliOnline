@@ -2,8 +2,17 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Dapur Nusantara - Pesan Makanan Praktis via WhatsApp</title>
+    <!-- PWA & Mobile Native Meta Tags -->
+    <meta name="theme-color" content="#ea580c">
+    <meta name="description" content="Pesan makanan & minuman favoritmu praktis ala marketplace dan checkout otomatis ke WhatsApp.">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dapur Nusantara">
+    <link id="pwa-manifest-link" rel="manifest" href="">
+    <link id="apple-touch-icon" rel="apple-touch-icon" href="">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & Plus Jakarta Sans -->
@@ -60,12 +69,29 @@
             -ms-overflow-style: none;
             scrollbar-width: none;
         }
+        /* Mobile PWA Feel: Prevent pull-to-refresh bounce & tap highlight */
+        body {
+            overscroll-behavior-y: contain;
+            -webkit-tap-highlight-color: transparent;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+        }
+        @media (min-width: 768px) {
+            body {
+                padding-bottom: 3rem;
+            }
+        }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased selection:bg-brand-500 selection:text-white pb-24 md:pb-12">
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-brand-500 selection:text-white">
 
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Offline Status Banner -->
+    <div id="offline-banner" class="hidden bg-slate-900 text-amber-300 text-xs font-semibold text-center py-1.5 px-4">
+        <i class="fa-solid fa-wifi-slash mr-1.5"></i> Mode Offline Aktif — Katalog tetap dapat dilihat
+    </div>
 
     <!-- Header & Sticky Navbar -->
     <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
@@ -92,13 +118,20 @@
             <div class="hidden md:flex flex-1 max-w-md mx-4">
                 <div class="relative w-full">
                     <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                    <input type="text" id="search-input-desktop" placeholder="Cari ayam geprek, es kopi, paket hemat..." 
+                    <input type="text" id="search-input-desktop" placeholder="Cari ayam geprek, kopi susu, dimsum..." 
                         class="w-full pl-10 pr-4 py-2.5 bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-brand-500 rounded-xl text-sm transition-all outline-none">
                 </div>
             </div>
 
-            <!-- Action Buttons (Cart) -->
+            <!-- Action Buttons (Install PWA & Cart) -->
             <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Install PWA Button (Hidden until supported) -->
+                <button id="pwa-install-btn" onclick="triggerPWAInstall()" 
+                    class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 font-semibold text-xs transition-all active:scale-95">
+                    <i class="fa-solid fa-download"></i>
+                    <span>Install App</span>
+                </button>
+
                 <!-- Cart Button -->
                 <button onclick="toggleCartDrawer()" 
                     class="relative flex items-center gap-2 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-md shadow-brand-600/20 transition-all active:scale-95">
@@ -581,12 +614,18 @@
 
         // --- 3. INITIALIZATION ---
         document.addEventListener('DOMContentLoaded', () => {
+            initPWA();
             loadSavedData();
             applyStoreBranding();
             renderCategoryTabs();
             renderMenuGrid();
             updateCartUI();
             setupSearchListeners();
+
+            // Monitor status koneksi online/offline di HP
+            window.addEventListener('online', () => document.getElementById('offline-banner').classList.add('hidden'));
+            window.addEventListener('offline', () => document.getElementById('offline-banner').classList.remove('hidden'));
+            if (!navigator.onLine) document.getElementById('offline-banner').classList.remove('hidden');
 
             // Sinkronisasi real-time jika admin mengubah data di tab lain
             window.addEventListener('storage', (e) => {
@@ -597,6 +636,95 @@
                 }
             });
         });
+
+        // --- PROGRESSIVE WEB APP (PWA) SETUP ---
+        let deferredInstallPrompt = null;
+
+        function initPWA() {
+            // 1. Generate SVG App Icon sebagai Data URL
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f97316"/><stop offset="100%" stop-color="#dc2626"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><path d="M180 120v110c0 22-18 40-40 40s-40-18-40-40V120h24v95h16v-95h24v95h16v-95h24zm-40 175c22 0 40 18 40 40v75c0 13-11 24-24 24h-32c-13 0-24-11-24-24v-75c0-22 18-40 40-40zm220-175c28 0 52 38 52 85 0 36-15 66-36 78v107c0 13-11 24-24 24h-32c-13 0-24-11-24-24V283c-21-12-36-42-36-78 0-47 24-85 52-85h48z" fill="#ffffff"/></svg>`;
+            const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+            const appleTouch = document.getElementById('apple-touch-icon');
+            if (appleTouch) appleTouch.href = iconUrl;
+
+            // 2. Generate Web App Manifest secara dinamis agar tetap 1 file utuh
+            const manifestObj = {
+                name: 'Dapur Nusantara - Pesan Makanan Online',
+                short_name: 'Dapur Nusantara',
+                description: 'Aplikasi pemesanan makanan online praktis langsung terhubung ke WhatsApp.',
+                start_url: window.location.href.split('#')[0],
+                display: 'standalone',
+                orientation: 'portrait',
+                background_color: '#f8fafc',
+                theme_color: '#ea580c',
+                icons: [
+                    { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+                    { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+                ]
+            };
+
+            const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+            const manifestUrl = URL.createObjectURL(manifestBlob);
+            const manifestLink = document.getElementById('pwa-manifest-link');
+            if (manifestLink) manifestLink.href = manifestUrl;
+
+            // 3. Tangkap event instalasi PWA di browser HP (Chrome/Edge/Android)
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                const installBtn = document.getElementById('pwa-install-btn');
+                if (installBtn) {
+                    installBtn.classList.remove('hidden');
+                    installBtn.classList.add('inline-flex');
+                }
+            });
+
+            window.addEventListener('appinstalled', () => {
+                deferredInstallPrompt = null;
+                const installBtn = document.getElementById('pwa-install-btn');
+                if (installBtn) installBtn.classList.add('hidden');
+                showToast('Aplikasi berhasil diinstal di layar utama HP!');
+            });
+
+            // 4. Daftarkan Service Worker inline untuk caching aset & dukungan offline
+            if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+                const swCode = `
+                    const CACHE_NAME = 'dapur-nusantara-pwa-v1';
+                    self.addEventListener('install', (event) => {
+                        self.skipWaiting();
+                    });
+                    self.addEventListener('activate', (event) => {
+                        event.waitUntil(clients.claim());
+                    });
+                    self.addEventListener('fetch', (event) => {
+                        if (event.request.method !== 'GET') return;
+                        event.respondWith(
+                            fetch(event.request)
+                                .then((response) => {
+                                    const resClone = response.clone();
+                                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, resClone));
+                                    return response;
+                                })
+                                .catch(() => caches.match(event.request))
+                        );
+                    });
+                `;
+                const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                const swUrl = URL.createObjectURL(swBlob);
+                navigator.serviceWorker.register(swUrl).catch(() => {});
+            }
+        }
+
+        async function triggerPWAInstall() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+                deferredInstallPrompt = null;
+                document.getElementById('pwa-install-btn').classList.add('hidden');
+            }
+        }
 
         function loadSavedData() {
             try {
@@ -703,20 +831,22 @@
 
             const handleSearch = (e) => {
                 state.searchQuery = e.target.value.toLowerCase().trim();
-                desktopInput.value = e.target.value;
-                mobileInput.value = e.target.value;
+                if (desktopInput) desktopInput.value = e.target.value;
+                if (mobileInput) mobileInput.value = e.target.value;
                 renderMenuGrid();
             };
 
-            desktopInput.addEventListener('input', handleSearch);
-            mobileInput.addEventListener('input', handleSearch);
+            if (desktopInput) desktopInput.addEventListener('input', handleSearch);
+            if (mobileInput) mobileInput.addEventListener('input', handleSearch);
         }
 
         function resetFilters() {
             state.selectedCategory = 'Semua';
             state.searchQuery = '';
-            document.getElementById('search-input-desktop').value = '';
-            document.getElementById('search-input-mobile').value = '';
+            const desktopInput = document.getElementById('search-input-desktop');
+            const mobileInput = document.getElementById('search-input-mobile');
+            if (desktopInput) desktopInput.value = '';
+            if (mobileInput) mobileInput.value = '';
             document.getElementById('catalog-heading').textContent = 'Semua Menu Spesial';
             renderCategoryTabs();
             renderMenuGrid();
@@ -786,10 +916,9 @@
                                 ${formatRupiah(item.price)}
                             </span>
                             ${isAvailable ? `
-                                <button onclick="openVariantModal('${item.id}')" 
-                                    class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-brand-50 hover:bg-brand-600 text-brand-600 hover:text-white font-bold text-xs flex items-center gap-1 transition-colors active:scale-95">
-                                    <i class="fa-solid fa-plus"></i>
-                                    <span>Keranjang</span>
+                                <button onclick="openVariantModal('${item.id}')" title="Tambah ke Keranjang" aria-label="Tambah ke Keranjang"
+                                    class="w-9 h-9 rounded-xl bg-brand-50 hover:bg-brand-600 text-brand-600 hover:text-white flex items-center justify-center transition-colors active:scale-95 shrink-0">
+                                    <i class="fa-solid fa-cart-plus text-sm"></i>
                                 </button>
                             ` : `
                                 <span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 font-bold text-xs">Habis</span>
