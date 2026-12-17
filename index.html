@@ -421,7 +421,8 @@
             themeColor: '#ea580c',
             bannerBadge: '🔥 Pesan Praktis Tanpa Ribet',
             bannerTitle: 'Lapar Melanda? Pilih Menu & Checkout Langsung ke WhatsApp!',
-            bannerDesc: 'Pilih makanan favoritmu, atur level pedas atau catatan khusus, lalu kirim pesanan otomatis ke WhatsApp kami dalam hitungan detik.'
+            bannerDesc: 'Pilih makanan favoritmu, atur level pedas atau catatan khusus, lalu kirim pesanan otomatis ke WhatsApp kami dalam hitungan detik.',
+            sheetApiUrl: 'https://script.google.com/macros/s/AKfycbxmkdIY-jzzSGpjE7QwsOg8NX2q8F_tznOx-9fBRiUFM6xYq73lea3A834gXndPl3DB/exec'
         };
 
         const DEFAULT_MENU_ITEMS = [
@@ -951,13 +952,13 @@
 
                         <div class="px-4 pb-4 pt-2 flex items-center justify-between gap-2">
                             <span class="font-display font-extrabold text-base text-brand-600">${formatRupiah(item.price)}</span>
-                            <button type="button" ${isSoldOut ? 'disabled' : ''} data-order-menu-id="${safeId}"
-                                class="btn-order-menu px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                            <button type="button" ${isSoldOut ? 'disabled' : ''} data-order-menu-id="${safeId}" title="Tambah ke Keranjang" aria-label="Tambah ke Keranjang"
+                                class="btn-order-menu w-9 h-9 rounded-xl flex items-center justify-center text-sm transition-all ${
                                     isSoldOut
                                     ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
                                     : 'bg-brand-50 hover:bg-brand-600 text-brand-600 hover:text-white'
                                 }">
-                                <i class="fa-solid fa-plus mr-1 pointer-events-none"></i> Pesan
+                                <i class="fa-solid fa-cart-plus pointer-events-none"></i>
                             </button>
                         </div>
                     </div>
@@ -1408,6 +1409,18 @@
             existingOrders.unshift(newOrderRecord);
             localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(existingOrders));
 
+            // Kirim otomatis ke Google Sheets jika URL Cloud sudah diatur di Admin Panel
+            const cloudUrl = (storeConfig.sheetApiUrl || DEFAULT_CONFIG.sheetApiUrl || '').trim();
+            if (cloudUrl) {
+                fetch(cloudUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    keepalive: true,
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'addOrder', order: newOrderRecord })
+                }).catch(() => {});
+            }
+
             // Format WhatsApp Message
             const storeName = storeConfig.storeName || 'Dapur Nusantara';
             const lines = [
@@ -1450,10 +1463,14 @@
             closeCartDrawer();
             showToast('Pesanan dicatat! Membuka WhatsApp...');
 
-            const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
-            if (!opened) {
-                window.location.href = waUrl;
-            }
+            // Buka WhatsApp di tab yang sama menggunakan anchor click agar tidak diblokir browser
+            const waLink = document.createElement('a');
+            waLink.href = waUrl;
+            waLink.target = '_self';
+            waLink.rel = 'noopener noreferrer';
+            document.body.appendChild(waLink);
+            waLink.click();
+            document.body.removeChild(waLink);
         }
 
         // =====================================================================
