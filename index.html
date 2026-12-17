@@ -730,21 +730,33 @@
             document.getElementById('hero-banner-desc').textContent = storeConfig.bannerDesc || DEFAULT_CONFIG.bannerDesc;
 
             // Today's Operating Hours & Store Status
-            const todayName = DAYS_MAP_JS[new Date().getDay()];
+            const now = new Date();
+            const todayName = DAYS_MAP_JS[now.getDay()];
             const todaySchedule = storeConfig.operatingHours?.[todayName] || { isOpen: true, open: '09:00', close: '21:00' };
             const statusBadge = document.getElementById('store-status-badge');
             const hoursEl = document.getElementById('header-today-hours');
 
-            const isStoreEffectivelyOpen = Boolean(storeConfig.isOpen) && Boolean(todaySchedule.isOpen);
+            const [openH, openM] = String(todaySchedule.open || '09:00').split(':').map(Number);
+            const [closeH, closeM] = String(todaySchedule.close || '21:00').split(':').map(Number);
+            const nowMinutes = now.getHours() * 60 + now.getMinutes();
+            const isWithinHours = nowMinutes >= (openH * 60 + openM) && nowMinutes < (closeH * 60 + closeM);
 
-            if (isStoreEffectivelyOpen) {
+            if (!storeConfig.isOpen) {
+                statusBadge.textContent = '● Tutup';
+                statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-600 border border-red-200/60 shrink-0';
+                hoursEl.innerHTML = `<i class="fa-regular fa-clock mr-1 text-red-500"></i> Tutup Sementara`;
+            } else if (!todaySchedule.isOpen) {
+                statusBadge.textContent = `● Libur`;
+                statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200/60 shrink-0';
+                hoursEl.innerHTML = `<i class="fa-regular fa-clock mr-1 text-amber-600"></i> ${todayName}: Libur`;
+            } else if (!isWithinHours) {
+                statusBadge.textContent = '● Tutup';
+                statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-600 border border-red-200/60 shrink-0';
+                hoursEl.innerHTML = `<i class="fa-regular fa-clock mr-1 text-red-500"></i> ${todayName}: ${todaySchedule.open} - ${todaySchedule.close}`;
+            } else {
                 statusBadge.textContent = '● Buka';
                 statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60 shrink-0';
                 hoursEl.innerHTML = `<i class="fa-regular fa-clock mr-1 text-brand-600"></i> ${todayName}: ${todaySchedule.open} - ${todaySchedule.close}`;
-            } else {
-                statusBadge.textContent = !storeConfig.isOpen ? '● Tutup' : `● Libur (${todayName})`;
-                statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-600 border border-red-200/60 shrink-0';
-                hoursEl.innerHTML = `<i class="fa-regular fa-clock mr-1 text-red-500"></i> ${todaySchedule.isOpen ? `Tutup Sementara` : `${todayName}: Libur`}`;
             }
 
             // Populate Pickup Branches Dropdown
