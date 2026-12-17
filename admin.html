@@ -308,11 +308,58 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
                 <div>
                     <h2 class="font-display font-bold text-lg text-slate-900">Riwayat Pesanan</h2>
-                    <p class="text-xs text-slate-500">Merangkum seluruh pesanan yang pernah masuk, baik yang masih diproses, selesai, maupun dibatalkan.</p>
+                    <p class="text-xs text-slate-500">Semua pesanan yang pernah masuk (menunggu, selesai, maupun dibatalkan).</p>
                 </div>
-                <button onclick="clearOrderHistory()" id="btn-clear-orders" class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition-colors">
-                    <i class="fa-solid fa-trash-can mr-1.5"></i> Hapus Semua Riwayat
+                <button type="button" id="btn-clear-orders" onclick="clearOrderHistory()"
+                    class="hidden px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                    <i class="fa-solid fa-trash-can"></i> Kosongkan Riwayat
                 </button>
+            </div>
+
+            <!-- Filter Bar Riwayat Pesanan (By Time & By Status) -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 mb-5 shadow-xs flex flex-wrap items-center gap-3">
+                <div class="flex items-center gap-2 text-xs font-bold text-slate-600">
+                    <i class="fa-solid fa-filter text-brand-600"></i>
+                    <span>Filter:</span>
+                </div>
+
+                <!-- Filter Periode Waktu (By Time) -->
+                <div class="flex items-center gap-1.5">
+                    <label for="history-filter-period" class="text-[11px] font-semibold text-slate-500">Waktu</label>
+                    <select id="history-filter-period" onchange="handleHistoryPeriodChange()"
+                        class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white text-xs font-semibold text-slate-700 outline-none cursor-pointer">
+                        <option value="ALL">Semua Waktu</option>
+                        <option value="THIS_MONTH">Bulan Ini</option>
+                        <option value="LAST_MONTH">Bulan Lalu</option>
+                        <option value="THIS_YEAR">Tahun Ini</option>
+                        <option value="CUSTOM">Custom Tanggal</option>
+                    </select>
+                </div>
+
+                <!-- Input Custom Tanggal (Muncul saat pilih Custom Tanggal) -->
+                <div id="history-custom-date-wrap" class="hidden items-center gap-1.5">
+                    <input type="date" id="history-filter-date" onchange="renderAllOrderTabs()"
+                        class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white text-xs font-semibold text-slate-700 outline-none">
+                </div>
+
+                <!-- Filter Status -->
+                <div class="flex items-center gap-1.5">
+                    <label for="history-filter-status" class="text-[11px] font-semibold text-slate-500">Status</label>
+                    <select id="history-filter-status" onchange="renderAllOrderTabs()"
+                        class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white text-xs font-semibold text-slate-700 outline-none cursor-pointer">
+                        <option value="ALL">Semua Status</option>
+                        <option value="incoming">Menunggu</option>
+                        <option value="completed">Selesai</option>
+                        <option value="cancelled">Dibatalkan</option>
+                    </select>
+                </div>
+
+                <button type="button" id="history-reset-filters-btn" onclick="resetHistoryFilters()"
+                    class="hidden px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors">
+                    <i class="fa-solid fa-rotate-left mr-1"></i> Reset Filter
+                </button>
+
+                <span id="history-filtered-count" class="ml-auto text-[11px] font-semibold text-slate-400"></span>
             </div>
 
             <div id="admin-orders-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -624,7 +671,8 @@
             { id: '#059669', name: 'Hijau' },
             { id: '#e11d48', name: 'Merah' },
             { id: '#2563eb', name: 'Biru' },
-            { id: '#7c3aed', name: 'Ungu' }
+            { id: '#7c3aed', name: 'Ungu' },
+            { id: '#b45309', name: 'Kopi' }
         ];
 
         const LEGACY_THEME_MAP = {
@@ -807,11 +855,28 @@
         // =====================================================================
         // INITIALIZATION & AUTHENTICATION
         // =====================================================================
+        function normalizeAdminMenuItem(raw) {
+            return {
+                ...raw,
+                id: String(raw.id || ('menu_' + Math.random().toString(36).slice(2, 8))),
+                description: raw.description !== undefined ? raw.description : (raw.desc || ''),
+                available: raw.available !== undefined ? Boolean(raw.available) : (raw.isAvailable !== undefined ? Boolean(raw.isAvailable) : true),
+                prepTime: Number(raw.prepTime || 0),
+                prepUnit: raw.prepUnit || 'minutes'
+            };
+        }
+
         function loadAllData() {
             const savedMenu = localStorage.getItem(STORAGE_KEYS.MENU);
             if (savedMenu) {
                 try {
-                    menuItems = JSON.parse(savedMenu);
+                    const parsed = JSON.parse(savedMenu);
+                    if (Array.isArray(parsed)) {
+                        menuItems = parsed.map(normalizeAdminMenuItem);
+                        localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
+                    } else {
+                        menuItems = [...DEFAULT_MENU_ITEMS];
+                    }
                 } catch (e) {
                     menuItems = [...DEFAULT_MENU_ITEMS];
                 }
@@ -1450,6 +1515,94 @@
             showAdminToast('Seluruh riwayat pesanan berhasil dikosongkan.');
         }
 
+        function handleHistoryPeriodChange() {
+            const period = document.getElementById('history-filter-period')?.value || 'ALL';
+            const customWrap = document.getElementById('history-custom-date-wrap');
+            const dateInput = document.getElementById('history-filter-date');
+
+            if (customWrap) {
+                if (period === 'CUSTOM') {
+                    customWrap.classList.remove('hidden');
+                    customWrap.classList.add('flex');
+                } else {
+                    customWrap.classList.add('hidden');
+                    customWrap.classList.remove('flex');
+                    if (dateInput) dateInput.value = '';
+                }
+            }
+            renderAllOrderTabs();
+        }
+
+        function resetHistoryFilters() {
+            const periodSelect = document.getElementById('history-filter-period');
+            const customWrap = document.getElementById('history-custom-date-wrap');
+            const dateInput = document.getElementById('history-filter-date');
+            const statusSelect = document.getElementById('history-filter-status');
+
+            if (periodSelect) periodSelect.value = 'ALL';
+            if (customWrap) {
+                customWrap.classList.add('hidden');
+                customWrap.classList.remove('flex');
+            }
+            if (dateInput) dateInput.value = '';
+            if (statusSelect) statusSelect.value = 'ALL';
+            renderAllOrderTabs();
+        }
+
+        function matchOrderPeriodFilter(order, period, customDate) {
+            if (period === 'ALL') return true;
+            const dateKey = getOrderDateKey(order); // format YYYY-MM-DD
+            if (!dateKey) return false;
+
+            const [oYear, oMonth] = dateKey.split('-').map(Number);
+            const now = new Date();
+            const curYear = now.getFullYear();
+            const curMonth = now.getMonth() + 1;
+
+            if (period === 'THIS_MONTH') {
+                return oYear === curYear && oMonth === curMonth;
+            }
+            if (period === 'LAST_MONTH') {
+                const lastMonthDate = new Date(curYear, curMonth - 2, 1);
+                return oYear === lastMonthDate.getFullYear() && oMonth === (lastMonthDate.getMonth() + 1);
+            }
+            if (period === 'THIS_YEAR') {
+                return oYear === curYear;
+            }
+            if (period === 'CUSTOM') {
+                return !customDate || dateKey === customDate;
+            }
+            return true;
+        }
+
+        function getOrderDateKey(order) {
+            // 1. Jika order.id berformat ORD_<timestamp>
+            if (order.id && String(order.id).startsWith('ORD_')) {
+                const ts = Number(String(order.id).replace('ORD_', ''));
+                if (!Number.isNaN(ts) && ts > 1000000000000) {
+                    const d = new Date(ts);
+                    const y = d.getFullYear();
+                    const m = String(d.getMonth() + 1).padStart(2, '0');
+                    const day = String(d.getDate()).padStart(2, '0');
+                    return `${y}-${m}-${day}`;
+                }
+            }
+            // 2. Fallback dari string createdAt (misal: "16 Des 2026, 22.25")
+            const monthMap = {
+                jan: '01', feb: '02', mar: '03', apr: '04', mei: '05', may: '05',
+                jun: '06', jul: '07', agu: '08', ags: '08', aug: '08', sep: '09',
+                okt: '10', oct: '10', nov: '11', des: '12', dec: '12'
+            };
+            const match = String(order.createdAt || '').match(/(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})/);
+            if (match) {
+                const day = match[1].padStart(2, '0');
+                const mon = monthMap[match[2].slice(0, 3).toLowerCase()];
+                const year = match[3];
+                if (mon) return `${year}-${mon}-${day}`;
+            }
+            return '';
+        }
+
         function renderOrderCardHTML(order, mode) {
             const status = order.status || 'incoming';
             let statusBadge = '';
@@ -1563,6 +1716,11 @@
 
             if (orderHistory.length === 0) {
                 clearBtn.classList.add('hidden');
+                const countEl = document.getElementById('history-filtered-count');
+                if (countEl) countEl.textContent = '';
+                const resetBtn = document.getElementById('history-reset-filters-btn');
+                if (resetBtn) resetBtn.classList.add('hidden');
+
                 historyContainer.innerHTML = `
                     <div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-12 text-center">
                         <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-lg">
@@ -1574,7 +1732,40 @@
                 `;
             } else {
                 clearBtn.classList.remove('hidden');
-                historyContainer.innerHTML = orderHistory.map(o => renderOrderCardHTML(o, 'history')).join('');
+
+                const selectedPeriod = document.getElementById('history-filter-period')?.value || 'ALL';
+                const selectedDate = document.getElementById('history-filter-date')?.value || '';
+                const selectedStatus = document.getElementById('history-filter-status')?.value || 'ALL';
+                const resetBtn = document.getElementById('history-reset-filters-btn');
+                const countEl = document.getElementById('history-filtered-count');
+
+                const hasFilter = selectedPeriod !== 'ALL' || Boolean(selectedDate) || selectedStatus !== 'ALL';
+                if (resetBtn) resetBtn.classList.toggle('hidden', !hasFilter);
+
+                const filteredHistory = orderHistory.filter(o => {
+                    const orderStatus = o.status || 'incoming';
+                    const matchStatus = selectedStatus === 'ALL' || orderStatus === selectedStatus;
+                    const matchPeriod = matchOrderPeriodFilter(o, selectedPeriod, selectedDate);
+                    return matchStatus && matchPeriod;
+                });
+
+                if (countEl) {
+                    countEl.textContent = `Menampilkan ${filteredHistory.length} dari ${orderHistory.length} pesanan`;
+                }
+
+                if (filteredHistory.length === 0) {
+                    historyContainer.innerHTML = `
+                        <div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-12 text-center">
+                            <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-lg">
+                                <i class="fa-solid fa-filter-circle-xmark"></i>
+                            </div>
+                            <p class="font-bold text-slate-700 text-sm">Tidak ada pesanan yang cocok</p>
+                            <p class="text-xs text-slate-400 mt-1">Coba ubah pilihan tanggal atau status filter di atas.</p>
+                        </div>
+                    `;
+                } else {
+                    historyContainer.innerHTML = filteredHistory.map(o => renderOrderCardHTML(o, 'history')).join('');
+                }
             }
         }
 
