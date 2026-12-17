@@ -691,7 +691,7 @@
             bannerBadge: '🔥 Pesan Praktis Tanpa Ribet',
             bannerTitle: 'Lapar Melanda? Pilih Menu & Checkout Langsung ke WhatsApp!',
             bannerDesc: 'Pilih makanan favoritmu, atur level pedas atau catatan khusus, lalu kirim pesanan otomatis ke WhatsApp kami dalam hitungan detik.',
-            sheetApiUrl: ''
+            sheetApiUrl: 'https://script.google.com/macros/s/AKfycbxmkdIY-jzzSGpjE7QwsOg8NX2q8F_tznOx-9fBRiUFM6xYq73lea3A834gXndPl3DB/exec'
         };
 
         const DEFAULT_MENU_ITEMS = [
@@ -1310,7 +1310,7 @@
         // =====================================================================
         // ORDERS: INCOMING, COMPLETED & HISTORY WITH FILTERS + CSV EXPORT
         // =====================================================================
-        function buildOrderCardHTML(order, showActions) {
+        function buildOrderCardHTML(order, showActions, showDelete = false) {
             const statusBadge = order.status === 'completed'
                 ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">Selesai</span>'
                 : order.status === 'cancelled'
@@ -1354,6 +1354,12 @@
                                 class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors">
                                 <i class="fa-solid fa-print text-xs"></i>
                             </button>
+                            ${showDelete ? `
+                                <button type="button" onclick="deleteOrderRecord('${safeId}')" title="Hapus Pesanan (juga dari Google Sheets)"
+                                    class="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center transition-colors">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            ` : ''}
                             ${showActions ? `
                                 <button type="button" onclick="openCancelReasonModal('${safeId}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold">Batal</button>
                                 <button type="button" onclick="updateOrderStatus('${safeId}', 'completed')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Selesai</button>
@@ -1363,6 +1369,27 @@
                 </div>
             `;
         }
+        function deleteOrderRecord(orderId) {
+            const idx = orderHistory.findIndex(o => String(o.id) === String(orderId));
+            if (idx === -1) return;
+            orderHistory.splice(idx, 1);
+            localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orderHistory));
+
+            const cloudUrl = (storeConfig.sheetApiUrl || '').trim();
+            if (cloudUrl) {
+                fetch(cloudUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    keepalive: true,
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'deleteOrder', id: orderId })
+                }).catch(() => {});
+            }
+
+            updateDashboardUI();
+            showAdminToast(cloudUrl ? 'Pesanan dihapus dari Admin & Google Sheets.' : 'Pesanan dihapus dari Admin.');
+        }
+
         function updateOrderStatus(orderId, newStatus, cancelReason = '') {
             const idx = orderHistory.findIndex(o => String(o.id) === String(orderId));
             if (idx === -1) return;
@@ -1436,7 +1463,7 @@
             if (!el) return;
             const list = orderHistory.filter(o => o.status === 'cancelled');
             el.innerHTML = list.length
-                ? list.map(o => buildOrderCardHTML(o, false)).join('')
+                ? list.map(o => buildOrderCardHTML(o, false, true)).join('')
                 : `<div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-xs text-slate-400">Belum ada pesanan yang dibatalkan.</div>`;
         }
 
@@ -1633,7 +1660,7 @@
             document.getElementById('btn-export-orders')?.classList.toggle('hidden', filtered.length === 0);
 
             el.innerHTML = filtered.length
-                ? filtered.map(o => buildOrderCardHTML(o, o.status === 'incoming')).join('')
+                ? filtered.map(o => buildOrderCardHTML(o, o.status === 'incoming', true)).join('')
                 : `<div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-xs text-slate-400">Tidak ada riwayat pesanan yang sesuai filter.</div>`;
         }
 
