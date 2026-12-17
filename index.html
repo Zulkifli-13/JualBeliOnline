@@ -422,7 +422,7 @@
             bannerBadge: '🔥 Pesan Praktis Tanpa Ribet',
             bannerTitle: 'Lapar Melanda? Pilih Menu & Checkout Langsung ke WhatsApp!',
             bannerDesc: 'Pilih makanan favoritmu, atur level pedas atau catatan khusus, lalu kirim pesanan otomatis ke WhatsApp kami dalam hitungan detik.',
-            sheetApiUrl: ''
+            sheetApiUrl: 'https://script.google.com/macros/s/AKfycbxmkdIY-jzzSGpjE7QwsOg8NX2q8F_tznOx-9fBRiUFM6xYq73lea3A834gXndPl3DB/exec'
         };
 
         const DEFAULT_MENU_ITEMS = [
@@ -1463,14 +1463,25 @@
             closeCartDrawer();
             showToast('Pesanan dicatat! Membuka WhatsApp...');
 
-            // Buka WhatsApp di tab yang sama menggunakan anchor click agar tidak diblokir browser
-            const waLink = document.createElement('a');
-            waLink.href = waUrl;
-            waLink.target = '_self';
-            waLink.rel = 'noopener noreferrer';
-            document.body.appendChild(waLink);
-            waLink.click();
-            document.body.removeChild(waLink);
+            // Buka WhatsApp langsung di tab yang sama
+            try {
+                window.location.href = waUrl;
+            } catch (err) {
+                console.warn('Redirect langsung ke WA gagal:', err);
+            }
+
+            // Fallback toast dengan tombol manual jika browser/preview menahan redirect otomatis
+            const container = document.getElementById('toast-container');
+            if (container) {
+                const linkToast = document.createElement('div');
+                linkToast.className = 'pointer-events-auto bg-emerald-700 text-white px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold flex items-center gap-2.5';
+                linkToast.innerHTML = `<i class="fa-brands fa-whatsapp text-base"></i><span>Jika WA tidak terbuka otomatis:</span><a href="${waUrl}" class="underline font-bold hover:text-emerald-200">Klik di sini</a>`;
+                container.appendChild(linkToast);
+                setTimeout(() => {
+                    linkToast.classList.add('opacity-0', 'transition-opacity', 'duration-300');
+                    setTimeout(() => linkToast.remove(), 300);
+                }, 8000);
+            }
         }
 
         // =====================================================================
