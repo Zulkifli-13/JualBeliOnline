@@ -460,6 +460,7 @@
             bannerBadge: '🔥 Pesan Praktis Tanpa Ribet',
             bannerTitle: 'Lapar Melanda? Pilih Menu & Checkout Langsung ke WhatsApp!',
             bannerDesc: 'Pilih makanan favoritmu, atur level pedas atau catatan khusus, lalu kirim pesanan otomatis ke WhatsApp kami dalam hitungan detik.',
+            showDefaultBanner: true,
             bannerSlides: [],
             sheetApiUrl: 'https://script.google.com/macros/s/AKfycbxmkdIY-jzzSGpjE7QwsOg8NX2q8F_tznOx-9fBRiUFM6xYq73lea3A834gXndPl3DB/exec'
         };
@@ -932,23 +933,25 @@
         // =====================================================================
         function renderHeroBannerCarousel() {
             const track = document.getElementById('hero-slides-track');
-            const dotsEl = document.getElementById('hero-dots-container');
             const prevBtn = document.getElementById('hero-prev-btn');
             const nextBtn = document.getElementById('hero-next-btn');
-            if (!track) return;
+            const dotsEl = document.getElementById('hero-dots-container');
+            const defaultSlide = {
+                imageUrl: '',
+                badge: storeConfig.bannerBadge || '🔥 Pesan Praktis Tanpa Ribet',
+                title: storeConfig.bannerTitle || 'Lapar Melanda? Pilih Menu & Checkout Langsung ke WhatsApp!',
+                desc: storeConfig.bannerDesc || 'Pilih makanan favoritmu, atur level pedas atau catatan khusus, lalu kirim pesanan otomatis ke WhatsApp kami dalam hitungan detik.'
+            };
 
             const customSlides = Array.isArray(storeConfig.bannerSlides)
                 ? storeConfig.bannerSlides.filter(s => s && (s.imageUrl || s.title || s.desc))
                 : [];
 
-            const slides = customSlides.length > 0
-                ? customSlides
-                : [{
-                    imageUrl: '',
-                    badge: storeConfig.bannerBadge || '🔥 Pesan Praktis Tanpa Ribet',
-                    title: storeConfig.bannerTitle || 'Lapar Melanda? Pilih Menu & Checkout Langsung ke WhatsApp!',
-                    desc: storeConfig.bannerDesc || 'Pilih makanan favoritmu, atur level pedas atau catatan khusus, lalu kirim pesanan otomatis ke WhatsApp kami dalam hitungan detik.'
-                }];
+            const showDefault = storeConfig.showDefaultBanner !== false;
+            const slides = [];
+            if (showDefault) slides.push(defaultSlide);
+            if (customSlides.length > 0) slides.push(...customSlides);
+            if (slides.length === 0) slides.push(defaultSlide);
 
             bannerTotalSlides = slides.length;
             if (currentBannerSlide >= bannerTotalSlides) currentBannerSlide = 0;

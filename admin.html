@@ -473,6 +473,16 @@
                         </div>
 
                         <div class="space-y-2.5">
+                            <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                                <div>
+                                    <span class="block text-xs font-bold text-slate-800">Tampilkan Banner Teks Default (Slide 1)</span>
+                                    <span class="block text-[10px] text-slate-500">Matikan jika hanya ingin menampilkan slide gambar promo.</span>
+                                </div>
+                                <div class="relative inline-flex items-center shrink-0">
+                                    <input type="checkbox" id="setting-show-default-banner" checked class="sr-only peer">
+                                    <div class="w-10 h-5 bg-slate-300 rounded-full peer peer-checked:bg-orange-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+                                </div>
+                            </label>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Teks Badge Banner (Slide 1 Default)</label>
                                 <input type="text" id="setting-banner-badge"
@@ -864,6 +874,7 @@
             bannerBadge: '🔥 Pesan Praktis Tanpa Ribet',
             bannerTitle: 'Lapar Melanda? Pilih Menu & Checkout Langsung ke WhatsApp!',
             bannerDesc: 'Pilih makanan favoritmu, atur level pedas atau catatan khusus, lalu kirim pesanan otomatis ke WhatsApp kami dalam hitungan detik.',
+            showDefaultBanner: true,
             bannerSlides: [],
             sheetApiUrl: 'https://script.google.com/macros/s/AKfycbxmkdIY-jzzSGpjE7QwsOg8NX2q8F_tznOx-9fBRiUFM6xYq73lea3A834gXndPl3DB/exec'
         };
@@ -1107,7 +1118,7 @@
             updateCloudSyncBadge();
             syncAllFromCloud(false);
             if (cloudPollTimer) clearInterval(cloudPollTimer);
-            cloudPollTimer = setInterval(() => syncOrdersFromCloud(false), 30000);
+            cloudPollTimer = setInterval(() => syncOrdersFromCloud(false), 10000);
         }
 
         function switchAdminTab(tabName) {
@@ -1926,6 +1937,8 @@
             document.getElementById('setting-banner-badge').value = storeConfig.bannerBadge || '';
             document.getElementById('setting-banner-title').value = storeConfig.bannerTitle || '';
             document.getElementById('setting-banner-desc').value = storeConfig.bannerDesc || '';
+            const showDefaultEl = document.getElementById('setting-show-default-banner');
+            if (showDefaultEl) showDefaultEl.checked = storeConfig.showDefaultBanner !== false;
             document.getElementById('setting-sheet-url').value = storeConfig.sheetApiUrl || '';
 
             renderBannerSlidesEditor();
@@ -2196,6 +2209,9 @@
             e.preventDefault();
             storeConfig.logoUrl = (document.getElementById('setting-logo-url')?.value || '').trim();
             storeConfig.themeColor = normalizeHexColor(document.getElementById('setting-theme-hex-input')?.value);
+            storeConfig.showDefaultBanner = document.getElementById('setting-show-default-banner')
+                ? Boolean(document.getElementById('setting-show-default-banner').checked)
+                : true;
             storeConfig.bannerBadge = (document.getElementById('setting-banner-badge')?.value || '').trim();
             storeConfig.bannerTitle = (document.getElementById('setting-banner-title')?.value || '').trim();
             storeConfig.bannerDesc = (document.getElementById('setting-banner-desc')?.value || '').trim();
@@ -2296,65 +2312,14 @@
             if (!url) return false;
             try {
                 const sep = url.includes('?') ? '&' : '?';
-                const res = await fetch(`${url}${sep}action=getStoreData&_=${Date.now()}`, { method: 'GET', redirect: 'follow' });
-                const resData = JSON.parse(await res.text());
-                if (resData && resData.ok && resData.data) {
-                    const d = resData.data;
-                    let hasUpdates = false;
-                    if (Array.isArray(d.menuItems) && d.menuItems.length > 0) {
-                        menuItems = d.menuItems.map(normalizeAdminMenuItem);
-                        localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
-                        hasUpdates = true;
-                    }
-                    if (Array.isArray(d.categories) && d.categories.length > 0) {
-                        menuCategories = d.categories;
-                        localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(menuCategories));
-                        hasUpdates = true;
-                    }
-                    if (d.storeConfig && typeof d.storeConfig === 'object') {
-                        storeConfig = { ...storeConfig, ...d.storeConfig };
-                        localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
-                        hasUpdates = true;
-                    }
-                    if (Array.isArray(d.coupons)) {
-                        coupons = d.coupons;
-                        localStorage.setItem(STORAGE_KEYS.COUPONS, JSON.stringify(coupons));
-                        hasUpdates = true;
-                    }
-                    if (hasUpdates) {
-                        refreshAllAdminViews();
-                        if (showToastMsg) showAdminToast('Data toko (Menu, Kategori, Banner, Kupon) diperbarui dari Cloud!');
-                    }
-                    return hasUpdates;
-                }
-            } catch (err) {
-                console.warn('Gagal tarik data toko dari Cloud:', err);
-            }
-            return false;
-        }
-
-        async function syncAllFromCloud(showToastMsg = false) {
-            const url = (storeConfig.sheetApiUrl || '').trim();
-            if (!url) {
-                if (showToastMsg) showAdminToast('Isi URL Google Sheets terlebih dahulu.', 'error');
-                return;
-            }
-            await syncStoreDataFromCloud(showToastMsg);
-            await syncOrdersFromCloud(showToastMsg);
-        }
-
-        async function syncOrdersFromCloud(showToastMsg = false) {
-            const url = (storeConfig.sheetApiUrl || '').trim();
-            if (!url) {
-                if (showToastMsg) showAdminToast('Isi URL Google Sheets terlebih dahulu.', 'error');
-                return;
-            }
-            try {
-                const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+                const res = await fetch(`${url}${sep}_=${Date.now()}`, { method: 'GET', redirect: 'follow' });
                 const data = JSON.parse(await res.text());
                 if (data && data.ok && Array.isArray(data.orders)) {
                     const prevIncoming = lastKnownIncomingCount;
-                    orderHistory = data.orders;
+                    // Gabungkan pesanan dari Cloud dengan pesanan lokal yang mungkin baru masuk & belum sempat ter-sync
+                    const cloudIds = new Set(data.orders.map(o => String(o.id)));
+                    const unsyncedLocal = orderHistory.filter(o => o && o.id && !cloudIds.has(String(o.id)));
+                    orderHistory = [...unsyncedLocal, ...data.orders];
                     localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orderHistory));
                     const newIncoming = orderHistory.filter(o => o.status === 'incoming').length;
                     lastKnownIncomingCount = newIncoming;
@@ -2441,9 +2406,29 @@
         loadAdminData();
         applyAdminBranding();
         lastKnownIncomingCount = orderHistory.filter(o => o.status === 'incoming').length;
+
+        // Sinkronisasi instan lintas-tab (misal pesanan baru dibuat di index.html pada browser yang sama)
+        window.addEventListener('storage', (e) => {
+            if (e.key === STORAGE_KEYS.ORDERS) {
+                const prevIncoming = lastKnownIncomingCount;
+                try {
+                    const parsedOrders = JSON.parse(e.newValue || '[]');
+                    if (Array.isArray(parsedOrders)) orderHistory = parsedOrders;
+                } catch (_) {}
+                const newIncoming = orderHistory.filter(o => o.status === 'incoming').length;
+                lastKnownIncomingCount = newIncoming;
+                if (newIncoming > prevIncoming) {
+                    playNewOrderBeep();
+                    showAdminToast(`Ada ${newIncoming - prevIncoming} pesanan baru masuk!`);
+                }
+                renderAdminOrders();
+                updateAdminStats();
+            }
+        });
+
         if (sessionStorage.getItem(STORAGE_KEYS.ADMIN_SESSION) === 'true') {
             showDashboard();
         }
     </script>
 </body>
-</html>
+</html></selection-tag>
