@@ -560,6 +560,10 @@
                             class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all">
                             <i class="fa-solid fa-cloud-arrow-up"></i> Kirim Semua Pesanan Admin ke Sheets
                         </button>
+                        <button type="button" onclick="pushStoreDataToCloud(true)"
+                            class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> Kirim Data Toko (Menu, Banner, Kupon) ke Cloud
+                        </button>
                         <p class="text-[10px] text-slate-400 leading-relaxed">
                             <i class="fa-solid fa-circle-info mr-1"></i> Gunakan file <strong>google_apps_script.js</strong> untuk memasang script ke Google Sheet Anda. Setelah URL disimpan, Admin otomatis mengecek pesanan baru setiap 30 detik.
                         </p>
@@ -1166,6 +1170,7 @@
         function toggleStoreOpenStatus() {
             storeConfig.isOpen = !(storeConfig.isOpen !== false);
             localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
+            pushStoreSettingToCloud('storeConfig', storeConfig);
             updateAdminStats();
             showAdminToast(storeConfig.isOpen ? 'Status toko diubah ke BUKA.' : 'Status toko diubah ke TUTUP.');
         }
@@ -1659,6 +1664,7 @@
                 coupons.push(data);
             }
             localStorage.setItem(STORAGE_KEYS.COUPONS, JSON.stringify(coupons));
+            pushStoreSettingToCloud('coupons', coupons);
             closeCouponModal();
             renderCoupons();
             updateAdminStats();
@@ -1669,6 +1675,7 @@
             if (!confirm('Hapus kupon ini?')) return;
             coupons = coupons.filter(c => String(c.id) !== String(id));
             localStorage.setItem(STORAGE_KEYS.COUPONS, JSON.stringify(coupons));
+            pushStoreSettingToCloud('coupons', coupons);
             renderCoupons();
             updateAdminStats();
         }
@@ -1869,6 +1876,7 @@
             if (!menuCategories.includes(name)) {
                 menuCategories.push(name);
                 localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(menuCategories));
+                pushStoreSettingToCloud('categories', menuCategories);
                 renderAdminCategories();
                 renderCategoryOptions();
                 showAdminToast(`Kategori "${name}" ditambahkan!`);
@@ -1884,6 +1892,7 @@
             if (!confirm(`Hapus kategori "${cat}"?`)) return;
             menuCategories = menuCategories.filter(c => c !== cat);
             localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(menuCategories));
+            pushStoreSettingToCloud('categories', menuCategories);
             renderAdminCategories();
             renderCategoryOptions();
             showAdminToast(`Kategori "${cat}" dihapus.`);
@@ -1920,6 +1929,7 @@
             });
 
             localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
+            pushStoreSettingToCloud('storeConfig', storeConfig);
             applyAdminBranding();
             updateAdminStats();
             document.getElementById('setting-admin-pin').value = '';
@@ -1967,6 +1977,7 @@
             }));
 
             localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
+            pushStoreSettingToCloud('storeConfig', storeConfig);
             applyAdminBranding();
             showAdminToast('Tampilan, tema & slide banner berhasil disimpan!');
         }
@@ -2091,6 +2102,44 @@
                 }).catch(() => {});
             }
             showAdminToast(`Berhasil mengirim ${orderHistory.length} pesanan ke Google Sheets!`);
+        }
+
+        function pushStoreSettingToCloud(key, value) {
+            const url = (storeConfig.sheetApiUrl || '').trim();
+            if (!url) return;
+            fetch(url, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: 'saveStoreData', key, value })
+            }).catch(() => {});
+        }
+
+        async function pushStoreDataToCloud(showToastMsg = false) {
+            const url = (storeConfig.sheetApiUrl || '').trim();
+            if (!url) {
+                if (showToastMsg) showAdminToast('Isi URL Google Sheets terlebih dahulu.', 'error');
+                return;
+            }
+            try {
+                await fetch(url, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'saveStoreData',
+                        payload: {
+                            menuItems,
+                            categories: menuCategories,
+                            storeConfig,
+                            coupons
+                        }
+                    })
+                });
+                if (showToastMsg) showAdminToast('Seluruh data toko (Menu, Kategori, Banner, Kupon) dikirim ke Cloud!');
+            } catch (err) {
+                if (showToastMsg) showAdminToast('Gagal mengirim data toko ke Cloud.', 'error');
+            }
         }
 
         function refreshAllAdminViews() {
