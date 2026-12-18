@@ -474,20 +474,36 @@
 
                         <div class="space-y-2.5">
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Teks Badge Banner</label>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Teks Badge Banner (Slide 1 Default)</label>
                                 <input type="text" id="setting-banner-badge"
                                     class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs outline-none">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Judul Banner Promo</label>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Judul Banner Promo (Slide 1 Default)</label>
                                 <input type="text" id="setting-banner-title"
                                     class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs outline-none">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Deskripsi Banner Promo</label>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Deskripsi Banner Promo (Slide 1 Default)</label>
                                 <textarea id="setting-banner-desc" rows="2"
                                     class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs outline-none"></textarea>
                             </div>
+                        </div>
+
+                        <!-- Slide Banner Carousel (Gambar / Teks) -->
+                        <div class="space-y-2.5 pt-3 border-t border-slate-100">
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="text-xs font-bold text-slate-700">Slide Banner (Gambar / Promo)</label>
+                                <button type="button" onclick="addBannerSlideRow()" class="text-xs font-bold text-orange-600 hover:underline shrink-0">
+                                    + Tambah Slide
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-slate-500 bg-orange-50/70 border border-orange-200/70 rounded-xl px-3 py-2 leading-relaxed">
+                                <i class="fa-solid fa-image text-orange-600 mr-1"></i>
+                                <strong>Rekomendasi ukuran gambar:</strong> <strong>1200 × 400 px</strong> (rasio <strong>3:1</strong>, landscape, format JPG/PNG/WebP, maks. ~500 KB).<br>
+                                <span class="text-[10px] text-slate-500">Tips: Kosongkan judul &amp; deskripsi jika ingin tampil <strong>full gambar bersih</strong> (misal desain Canva).</span>
+                            </p>
+                            <div id="banner-slides-container" class="space-y-2.5"></div>
                         </div>
 
                         <button type="submit" class="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-md shadow-orange-600/20 transition-all">
@@ -844,6 +860,7 @@
             bannerBadge: '🔥 Pesan Praktis Tanpa Ribet',
             bannerTitle: 'Lapar Melanda? Pilih Menu & Checkout Langsung ke WhatsApp!',
             bannerDesc: 'Pilih makanan favoritmu, atur level pedas atau catatan khusus, lalu kirim pesanan otomatis ke WhatsApp kami dalam hitungan detik.',
+            bannerSlides: [],
             sheetApiUrl: 'https://script.google.com/macros/s/AKfycbxmkdIY-jzzSGpjE7QwsOg8NX2q8F_tznOx-9fBRiUFM6xYq73lea3A834gXndPl3DB/exec'
         };
 
@@ -1278,306 +1295,13 @@
         function handleMenuImageUpload(event) {
             const file = event.target.files?.[0];
             if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                document.getElementById('menu-image-input').value = e.target.result;
-                showAdminToast('Foto menu siap disimpan!');
-            };
-            reader.readAsDataURL(file);
-        }
-
-        function saveMenuItem(e) {
-            e.preventDefault();
-            const id = document.getElementById('menu-id-input').value;
-            const varTitle = document.getElementById('menu-variant-title-input').value.trim();
-            const varOptsRaw = document.getElementById('menu-variant-options-input').value.trim();
-
-            let variants = null;
-            if (varOptsRaw) {
-                const options = varOptsRaw.split(',').map(part => {
-                    const trimmed = part.trim();
-                    const match = trimmed.match(/^(.*?)\s*\+\s*(\d+)$/);
-                    if (match) return { label: match[1].trim(), extraPrice: Number(match[2] || 0) };
-                    return { label: trimmed, extraPrice: 0 };
-                }).filter(o => o.label);
-                if (options.length > 0) variants = { title: varTitle || 'Pilih Varian', options };
-            }
-
-            const newData = normalizeAdminMenuItem({
-                id: id || ('menu_' + Date.now()),
-                name: document.getElementById('menu-name-input').value.trim(),
-                category: document.getElementById('menu-category-input').value,
-                price: Number(document.getElementById('menu-price-input').value || 0),
-                prepTime: Number(document.getElementById('menu-prep-time-input').value || 0),
-                prepUnit: document.getElementById('menu-prep-unit-input').value || 'minutes',
-                description: document.getElementById('menu-desc-input').value.trim(),
-                badge: document.getElementById('menu-badge-input').value || '',
-                image: document.getElementById('menu-image-input').value.trim(),
-                available: document.getElementById('menu-available-input').checked,
-                variants
-            });
-
-            if (id) {
-                const idx = menuItems.findIndex(m => String(m.id) === String(id));
-                if (idx !== -1) menuItems[idx] = newData;
-            } else {
-                menuItems.push(newData);
-            }
-
-            localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
-            closeMenuModal();
-            renderAdminMenuTable();
-            updateAdminStats();
-            showAdminToast(id ? 'Menu berhasil diperbarui!' : 'Menu baru berhasil ditambahkan!');
-        }
-
-        function toggleMenuAvailability(id) {
-            const idx = menuItems.findIndex(m => String(m.id) === String(id));
-            if (idx === -1) return;
-            menuItems[idx].available = !(menuItems[idx].available !== false);
-            localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
-            renderAdminMenuTable();
-            updateAdminStats();
-        }
-
-        function deleteMenuItem(id) {
-            if (!confirm('Hapus menu ini?')) return;
-            menuItems = menuItems.filter(m => String(m.id) !== String(id));
-            localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
-            renderAdminMenuTable();
-            updateAdminStats();
-            showAdminToast('Menu berhasil dihapus.');
-        }
-
-        // =====================================================================
-        // TEMPLATE & IMPORT MASAL MENU EXCEL (.xlsx)
-        // =====================================================================
-        function downloadMenuImportTemplate() {
-            if (typeof XLSX === 'undefined') {
-                showAdminToast('Library Excel belum siap, coba muat ulang halaman.', 'error');
-                return;
-            }
-            const sampleRows = [
-                {
-                    'Nama Menu': 'Ayam Geprek Sambal Bawang',
-                    'Kategori': 'Makanan Berat',
-                    'Harga': 22000,
-                    'Waktu Masak': 15,
-                    'Satuan Waktu': 'minutes',
-                    'Deskripsi': 'Ayam goreng krispi dengan sambal bawang pedas.',
-                    'Label': 'best_seller',
-                    'URL Foto': 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=800&q=80',
-                    'Judul Varian': 'Level Pedas',
-                    'Opsi Varian': 'Level 1, Level 2, Level 3 +2000'
-                },
-                {
-                    'Nama Menu': 'Es Matcha Latte',
-                    'Kategori': 'Minuman',
-                    'Harga': 18000,
-                    'Waktu Masak': 5,
-                    'Satuan Waktu': 'minutes',
-                    'Deskripsi': 'Minuman matcha creamy segar.',
-                    'Label': 'new',
-                    'URL Foto': '',
-                    'Judul Varian': '',
-                    'Opsi Varian': ''
-                }
-            ];
-            const ws = XLSX.utils.json_to_sheet(sampleRows);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Template_Menu');
-            XLSX.writeFile(wb, 'Template_Import_Menu.xlsx');
-            showAdminToast('Template Excel berhasil didownload! (Label: best_seller, new, promo, atau kosong)');
-        }
-
-        function importBulkMenusExcel(event) {
-            const file = event.target.files?.[0];
-            if (!file) return;
-            if (typeof XLSX === 'undefined') {
-                showAdminToast('Library Excel belum siap, coba muat ulang halaman.', 'error');
+            compressImageFile(file, 900, 0.78).then(({ dataUrl, origKB, newKB }) => {
+                document.getElementById('menu-image-input').value = dataUrl;
+                showAdminToast(`Foto menu dikompres (${origKB} KB → ${newKB} KB), siap disimpan!`);
+            }).catch(() => {
+                showAdminToast('Gagal memproses gambar menu.', 'error');
+            }).finally(() => {
                 event.target.value = '';
-                return;
-            }
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                try {
-                    const data = new Uint8Array(e.target.result);
-                    const wb = XLSX.read(data, { type: 'array' });
-                    const ws = wb.Sheets[wb.SheetNames[0]];
-                    const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
-                    if (!Array.isArray(rows) || rows.length === 0) {
-                        showAdminToast('File Excel kosong atau format tidak sesuai.', 'error');
-                        return;
-                    }
-
-                    let addedCount = 0;
-                    rows.forEach((r) => {
-                        const name = String(r['Nama Menu'] || r.name || '').trim();
-                        if (!name) return;
-
-                        const category = String(r['Kategori'] || r.category || (menuCategories[0] || 'Makanan Berat')).trim();
-                        if (category && !menuCategories.includes(category)) {
-                            menuCategories.push(category);
-                        }
-
-                        const rawLabel = String(r['Label'] || r.badge || '').trim().toLowerCase();
-                        let badge = '';
-                        if (rawLabel === 'best_seller' || rawLabel.includes('best')) badge = 'best_seller';
-                        else if (rawLabel === 'new' || rawLabel.includes('baru')) badge = 'new';
-                        else if (rawLabel === 'promo' || rawLabel.includes('diskon')) badge = 'promo';
-
-                        const varTitle = String(r['Judul Varian'] || '').trim();
-                        const varOptsRaw = String(r['Opsi Varian'] || '').trim();
-                        let variants = null;
-                        if (varOptsRaw) {
-                            const options = varOptsRaw.split(',').map(part => {
-                                const trimmed = part.trim();
-                                const match = trimmed.match(/^(.*?)\s*\+\s*(\d+)$/);
-                                if (match) {
-                                    return { label: match[1].trim(), extraPrice: Number(match[2] || 0) };
-                                }
-                                return { label: trimmed, extraPrice: 0 };
-                            }).filter(o => o.label);
-                            if (options.length > 0) {
-                                variants = { title: varTitle || 'Pilih Varian', options };
-                            }
-                        }
-
-                        menuItems.push(normalizeAdminMenuItem({
-                            id: 'menu_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                            name,
-                            category,
-                            price: Number(r['Harga'] || r.price || 0),
-                            prepTime: Number(r['Waktu Masak'] || r.prepTime || 0),
-                            prepUnit: String(r['Satuan Waktu'] || r.prepUnit || 'minutes').toLowerCase() === 'hours' ? 'hours' : 'minutes',
-                            description: String(r['Deskripsi'] || r.description || '').trim(),
-                            badge,
-                            image: String(r['URL Foto'] || r.image || '').trim(),
-                            available: true,
-                            variants
-                        }));
-                        addedCount++;
-                    });
-
-                    localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(menuCategories));
-                    localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
-                    renderCategoryOptions();
-                    renderAdminCategories();
-                    renderAdminMenuTable();
-                    updateAdminStats();
-                    showAdminToast(`Berhasil mengimport ${addedCount} menu dari Excel!`);
-                } catch (err) {
-                    console.error(err);
-                    showAdminToast('Gagal membaca file Excel.', 'error');
-                } finally {
-                    event.target.value = '';
-                }
-            };
-            reader.readAsArrayBuffer(file);
-        }
-
-        // =====================================================================
-        // ORDERS MANAGEMENT
-        // =====================================================================
-        function getOrderDate(o) {
-            const match = String(o.id || '').match(/(\d{10,13})/);
-            if (match) {
-                const ts = Number(match[1]);
-                const d = new Date(match[1].length === 10 ? ts * 1000 : ts);
-                if (!isNaN(d.getTime())) return d;
-            }
-            const parsed = new Date(o.createdAt);
-            return isNaN(parsed.getTime()) ? new Date() : parsed;
-        }
-
-        function buildOrderCardHTML(o) {
-            const safeId = String(o.id).replace(/'/g, "\\'");
-            const itemsHtml = (Array.isArray(o.items) ? o.items : []).map(it =>
-                `<li class="flex justify-between gap-2 text-[11px] text-slate-700">
-                    <span><strong>${it.qty}x</strong> ${it.name}${it.variant ? ` <span class="text-orange-600">(${it.variant})</span>` : ''}${it.note ? ` <em class="text-slate-400">"${it.note}"</em>` : ''}</span>
-                    <span class="font-semibold shrink-0">${formatRupiah(it.subtotal)}</span>
-                </li>`
-            ).join('');
-
-            const statusBadge = o.status === 'completed'
-                ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Selesai</span>`
-                : o.status === 'cancelled'
-                    ? `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">Dibatalkan</span>`
-                    : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold">Menunggu</span>`;
-
-            return `
-                <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-3">
-                    <div class="space-y-2">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <p class="font-display font-bold text-sm text-slate-900">${o.customerName || 'Pelanggan'}</p>
-                                <p class="text-[11px] text-slate-500">${o.customerPhone || '-'} • ${o.createdAt || ''}</p>
-                            </div>
-                            ${statusBadge}
-                        </div>
-                        <div class="text-[11px] bg-slate-50 rounded-xl p-2.5 space-y-1 text-slate-600">
-                            <p><i class="fa-solid fa-tag mr-1 text-orange-600"></i> <strong>${o.orderType || '-'}</strong></p>
-                            ${o.shippingZone ? `<p><i class="fa-solid fa-map-location-dot mr-1 text-blue-600"></i> Zona: ${o.shippingZone} (${formatRupiah(o.shippingFee || 0)})</p>` : ''}
-                            ${o.address ? `<p><i class="fa-solid fa-location-dot mr-1 text-red-500"></i> ${o.address}</p>` : ''}
-                            ${o.pickupBranch ? `<p><i class="fa-solid fa-store mr-1 text-emerald-600"></i> ${o.pickupBranch}</p>` : ''}
-                            ${o.schedule ? `<p><i class="fa-regular fa-clock mr-1 text-slate-500"></i> ${o.schedule}</p>` : ''}
-                            <p><i class="fa-solid fa-wallet mr-1 text-slate-500"></i> ${o.paymentMethod || '-'}</p>
-                            ${o.couponCode ? `<p class="text-emerald-700 font-semibold"><i class="fa-solid fa-ticket mr-1"></i> Kupon: ${o.couponCode}${Number(o.discount || 0) > 0 ? ` (-${formatRupiah(o.discount)})` : ''}</p>` : ''}
-                            ${o.freeProduct ? `<p class="text-emerald-700 font-semibold"><i class="fa-solid fa-gift mr-1"></i> Gratis: ${o.freeProduct}</p>` : ''}
-                            ${o.cancelReason ? `<p class="text-red-600 font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i> Alasan: ${o.cancelReason}</p>` : ''}
-                        </div>
-                        <ul class="space-y-1 pt-1">${itemsHtml}</ul>
-                    </div>
-                    <div class="pt-2 border-t border-slate-100 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold text-slate-500">Total</span>
-                            <span class="font-display font-extrabold text-base text-slate-900">${formatRupiah(o.total)}</span>
-                        </div>
-                        <div class="flex flex-wrap gap-1.5">
-                            ${o.status === 'incoming' ? `
-                                <button type="button" onclick="updateOrderStatus('${safeId}', 'completed')" class="flex-1 py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">
-                                    <i class="fa-solid fa-check mr-1"></i> Selesai
-                                </button>
-                                <button type="button" onclick="openCancelReasonModal('${safeId}')" class="flex-1 py-2 px-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold">
-                                    <i class="fa-solid fa-xmark mr-1"></i> Batalkan
-                                </button>
-                            ` : ''}
-                            <button type="button" onclick="printOrderReceipt('${safeId}')" title="Cetak Struk" class="py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">
-                                <i class="fa-solid fa-print"></i>
-                            </button>
-                            <button type="button" onclick="deleteOrder('${safeId}')" title="Hapus" class="py-2 px-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold">
-                                <i class="fa-solid fa-trash-can"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            `;
-        }
-
-        function getFilteredHistoryOrders() {
-            const period = document.getElementById('history-filter-period')?.value || 'ALL';
-            const customDate = document.getElementById('history-filter-date')?.value || '';
-            const status = document.getElementById('history-filter-status')?.value || 'ALL';
-            const now = new Date();
-
-            return orderHistory.filter(o => {
-                if (status !== 'ALL' && o.status !== status) return false;
-                const d = getOrderDate(o);
-                if (period === 'THIS_MONTH') {
-                    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-                }
-                if (period === 'LAST_MONTH') {
-                    const last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-                    return d.getFullYear() === last.getFullYear() && d.getMonth() === last.getMonth();
-                }
-                if (period === 'THIS_YEAR') {
-                    return d.getFullYear() === now.getFullYear();
-                }
-                if (period === 'CUSTOM' && customDate) {
-                    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                    return k === customDate;
-                }
-                return true;
             });
         }
 
@@ -1593,6 +1317,106 @@
             document.getElementById('history-filter-status').value = 'ALL';
             document.getElementById('history-filter-date')?.classList.add('hidden');
             renderAdminOrders();
+        }
+
+        function getOrderDateObj(o) {
+            const match = String(o?.id || '').match(/(\d{10,13})/);
+            if (match) {
+                const ts = Number(match[1]);
+                const d = new Date(match[1].length === 10 ? ts * 1000 : ts);
+                if (!isNaN(d.getTime())) return d;
+            }
+            const parsed = new Date(o?.createdAt);
+            return isNaN(parsed.getTime()) ? null : parsed;
+        }
+
+        function getFilteredHistoryOrders() {
+            const period = document.getElementById('history-filter-period')?.value || 'ALL';
+            const customDate = document.getElementById('history-filter-date')?.value || '';
+            const status = document.getElementById('history-filter-status')?.value || 'ALL';
+            const now = new Date();
+
+            return orderHistory.filter(o => {
+                if (status !== 'ALL' && o.status !== status) return false;
+                if (period === 'ALL') return true;
+                const d = getOrderDateObj(o);
+                if (!d) return true;
+                if (period === 'THIS_MONTH') {
+                    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+                }
+                if (period === 'LAST_MONTH') {
+                    const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+                    return d.getFullYear() === lastMonth.getFullYear() && d.getMonth() === lastMonth.getMonth();
+                }
+                if (period === 'THIS_YEAR') {
+                    return d.getFullYear() === now.getFullYear();
+                }
+                if (period === 'CUSTOM' && customDate) {
+                    const dk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    return dk === customDate;
+                }
+                return true;
+            });
+        }
+
+        function buildOrderCardHTML(o) {
+            const safeId = String(o.id || '').replace(/'/g, "\\'");
+            const statusBadge = o.status === 'completed'
+                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">● Selesai</span>'
+                : o.status === 'cancelled'
+                    ? '<span class="px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-bold">● Dibatalkan</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold">● Menunggu</span>';
+
+            const itemsHtml = (Array.isArray(o.items) ? o.items : []).map(it => `
+                <li class="flex justify-between gap-2 text-[11px]">
+                    <span class="text-slate-700">${it.qty}x ${it.name}${it.variant ? ` <em class="text-orange-600">(${it.variant})</em>` : ''}${it.note ? ` <em class="text-slate-400">"${it.note}"</em>` : ''}</span>
+                    <span class="font-bold text-slate-800 shrink-0">${formatRupiah(it.subtotal)}</span>
+                </li>
+            `).join('');
+
+            return `
+                <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-3">
+                    <div class="space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="font-bold text-sm text-slate-900 truncate">${o.customerName || '-'}</p>
+                                <p class="text-[11px] text-slate-500">${o.customerPhone || '-'} • ${o.createdAt || ''}</p>
+                            </div>
+                            ${statusBadge}
+                        </div>
+                        <div class="text-[11px] text-slate-600 bg-slate-50 rounded-xl p-2.5 space-y-1">
+                            <p><strong>Tipe:</strong> ${o.orderType || '-'}</p>
+                            ${o.shippingZone ? `<p><strong>Zona Ongkir:</strong> ${o.shippingZone} (${formatRupiah(o.shippingFee || 0)})</p>` : ''}
+                            ${o.address ? `<p><strong>Alamat:</strong> ${o.address}</p>` : ''}
+                            ${o.pickupBranch ? `<p><strong>Cabang:</strong> ${o.pickupBranch}</p>` : ''}
+                            ${o.schedule ? `<p><strong>Jadwal:</strong> ${o.schedule}</p>` : ''}
+                            ${o.paymentMethod ? `<p><strong>Bayar:</strong> ${o.paymentMethod}</p>` : ''}
+                        </div>
+                        <ul class="space-y-1 border-t border-slate-100 pt-2">${itemsHtml}</ul>
+                        ${o.freeProduct ? `<p class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">🎁 Bonus (${o.couponCode}): Gratis ${o.freeProduct}</p>` : ''}
+                        ${o.discount > 0 ? `<p class="text-[11px] font-semibold text-emerald-700">Diskon (${o.couponCode}): -${formatRupiah(o.discount)}</p>` : ''}
+                        ${o.cancelReason ? `<p class="text-[11px] font-semibold text-red-600 bg-red-50 px-2.5 py-1 rounded-lg">Alasan Batal: ${o.cancelReason}</p>` : ''}
+                    </div>
+                    <div class="pt-2 border-t border-slate-100 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-slate-500 font-semibold">Total</span>
+                            <span class="font-display font-extrabold text-base text-orange-600">${formatRupiah(o.total)}</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            ${o.status === 'incoming' ? `
+                                <button type="button" onclick="updateOrderStatus('${safeId}', 'completed')" class="flex-1 py-1.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Selesai</button>
+                                <button type="button" onclick="openCancelReasonModal('${safeId}')" class="flex-1 py-1.5 px-2.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold">Batalkan</button>
+                            ` : ''}
+                            <button type="button" onclick="printOrderReceipt('${safeId}')" title="Cetak Struk" class="py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">
+                                <i class="fa-solid fa-print"></i>
+                            </button>
+                            <button type="button" onclick="deleteOrder('${safeId}')" title="Hapus" class="py-1.5 px-2.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
         }
 
         function renderAdminOrders() {
@@ -1865,33 +1689,102 @@
             document.getElementById('setting-banner-desc').value = storeConfig.bannerDesc || '';
             document.getElementById('setting-sheet-url').value = storeConfig.sheetApiUrl || '';
 
+            renderBannerSlidesEditor();
             renderBranchesEditor();
             renderDeliveryZonesEditor();
             renderOperatingHoursEditor();
             renderAdminCategories();
         }
 
+        function renderBannerSlidesEditor() {
+            const el = document.getElementById('banner-slides-container');
+            if (!el) return;
+            const slides = Array.isArray(storeConfig.bannerSlides) ? storeConfig.bannerSlides : [];
+            if (slides.length === 0) {
+                el.innerHTML = `<p class="text-[11px] text-slate-400 italic bg-slate-50 rounded-xl px-3 py-2.5 border border-dashed border-slate-200">Belum ada slide tambahan. Saat ini hanya menampilkan banner default di atas. Klik <strong>+ Tambah Slide</strong> untuk menambah banner gambar/slider.</p>`;
+                return;
+            }
+            el.innerHTML = slides.map((s, i) => `
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-700">Slide #${i + 1}</span>
+                        <button type="button" onclick="removeBannerSlideRow(${i})" class="text-[11px] font-bold text-red-600 hover:underline">
+                            <i class="fa-solid fa-trash-can mr-1"></i> Hapus
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="text" data-slide-img="${i}" value="${(s.imageUrl || '').replace(/"/g, '&quot;')}" placeholder="URL Gambar (1200×400 px)..."
+                            class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs outline-none">
+                        <label class="cursor-pointer px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-bold shrink-0">
+                            <i class="fa-solid fa-upload mr-1"></i> Upload
+                            <input type="file" accept="image/*" onchange="handleBannerSlideUpload(event, ${i})" class="hidden">
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input type="text" data-slide-badge="${i}" value="${(s.badge || '').replace(/"/g, '&quot;')}" placeholder="Badge (opsional)"
+                            class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs outline-none">
+                        <input type="text" data-slide-title="${i}" value="${(s.title || '').replace(/"/g, '&quot;')}" placeholder="Judul (kosongkan jika full gambar)"
+                            class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs outline-none">
+                    </div>
+                    <input type="text" data-slide-desc="${i}" value="${(s.desc || '').replace(/"/g, '&quot;')}" placeholder="Deskripsi singkat (opsional)"
+                        class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs outline-none">
+                </div>
+            `).join('');
+        }
+
+        function addBannerSlideRow() {
+            if (!Array.isArray(storeConfig.bannerSlides)) storeConfig.bannerSlides = [];
+            storeConfig.bannerSlides.push({ imageUrl: '', badge: '', title: '', desc: '' });
+            renderBannerSlidesEditor();
+        }
+
+        function removeBannerSlideRow(idx) {
+            if (!Array.isArray(storeConfig.bannerSlides)) return;
+            storeConfig.bannerSlides.splice(idx, 1);
+            renderBannerSlidesEditor();
+        }
+
+        function handleBannerSlideUpload(event, idx) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            compressImageFile(file, 1200, 0.8).then(({ dataUrl, origKB, newKB }) => {
+                const input = document.querySelector(`[data-slide-img="${idx}"]`);
+                if (input) input.value = dataUrl;
+                if (storeConfig.bannerSlides?.[idx]) storeConfig.bannerSlides[idx].imageUrl = dataUrl;
+                showAdminToast(`Slide #${idx + 1} dikompres (${origKB} KB → ${newKB} KB), siap disimpan!`);
+            }).catch(() => {
+                showAdminToast('Gagal memproses gambar slide.', 'error');
+            }).finally(() => {
+                event.target.value = '';
+            });
+        }
+
         function renderBranchesEditor() {
             const el = document.getElementById('branches-container');
             if (!el) return;
-            el.innerHTML = (storeConfig.branches || []).map((b, i) => `
-                <div class="flex items-center gap-2">
-                    <input type="text" data-branch-name="${i}" value="${b.name || ''}" placeholder="Nama Cabang"
-                        class="w-1/3 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs outline-none">
-                    <input type="text" data-branch-addr="${i}" value="${b.address || ''}" placeholder="Alamat Lengkap"
-                        class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs outline-none">
-                    <button type="button" onclick="removeBranchRow(${i})" class="text-red-500 hover:bg-red-50 p-2 rounded-lg"><i class="fa-solid fa-trash-can"></i></button>
+            const branches = Array.isArray(storeConfig.branches) ? storeConfig.branches : [];
+            el.innerHTML = branches.map((b, i) => `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-700">Cabang #${i + 1}</span>
+                        ${branches.length > 1 ? `<button type="button" onclick="removeBranchRow(${i})" class="text-[11px] font-bold text-red-600 hover:underline">Hapus</button>` : ''}
+                    </div>
+                    <input type="text" data-branch-name="${i}" value="${(b.name || '').replace(/"/g, '&quot;')}" placeholder="Nama Cabang"
+                        class="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs outline-none">
+                    <input type="text" data-branch-addr="${i}" value="${(b.address || '').replace(/"/g, '&quot;')}" placeholder="Alamat Lengkap Cabang"
+                        class="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs outline-none">
                 </div>
             `).join('');
         }
 
         function addBranchRow() {
+            if (!Array.isArray(storeConfig.branches)) storeConfig.branches = [];
             storeConfig.branches.push({ id: 'br_' + Date.now(), name: '', address: '' });
             renderBranchesEditor();
         }
 
         function removeBranchRow(idx) {
-            if (storeConfig.branches.length <= 1) return;
+            if (!Array.isArray(storeConfig.branches) || storeConfig.branches.length <= 1) return;
             storeConfig.branches.splice(idx, 1);
             renderBranchesEditor();
         }
@@ -1899,24 +1792,32 @@
         function renderDeliveryZonesEditor() {
             const el = document.getElementById('delivery-zones-container');
             if (!el) return;
-            el.innerHTML = (storeConfig.deliveryZones || []).map((z, i) => `
+            const zones = Array.isArray(storeConfig.deliveryZones) ? storeConfig.deliveryZones : [];
+            if (zones.length === 0) {
+                el.innerHTML = `<p class="text-[11px] text-slate-400 italic">Belum ada zona ongkir. Klik "+ Tambah Zona" untuk menambahkan.</p>`;
+                return;
+            }
+            el.innerHTML = zones.map((z, i) => `
                 <div class="flex items-center gap-2">
-                    <input type="text" data-zone-name="${i}" value="${z.name || ''}" placeholder="Nama Wilayah / Kecamatan"
-                        class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs outline-none">
-                    <input type="number" data-zone-fee="${i}" value="${z.fee || 0}" placeholder="Tarif Rp"
-                        class="w-28 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs outline-none">
-                    <button type="button" onclick="removeDeliveryZoneRow(${i})" class="text-red-500 hover:bg-red-50 p-2 rounded-lg"><i class="fa-solid fa-trash-can"></i></button>
+                    <input type="text" data-zone-name="${i}" value="${(z.name || '').replace(/"/g, '&quot;')}" placeholder="Nama Wilayah / Kecamatan"
+                        class="flex-1 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs outline-none">
+                    <input type="number" data-zone-fee="${i}" value="${Number(z.fee || 0)}" min="0" placeholder="Tarif"
+                        class="w-24 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs outline-none">
+                    <button type="button" onclick="removeDeliveryZoneRow(${i})" class="px-2.5 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
                 </div>
             `).join('');
         }
 
         function addDeliveryZoneRow() {
             if (!Array.isArray(storeConfig.deliveryZones)) storeConfig.deliveryZones = [];
-            storeConfig.deliveryZones.push({ id: 'zone_' + Date.now(), name: '', fee: 0 });
+            storeConfig.deliveryZones.push({ id: 'zone_' + Date.now(), name: '', fee: 10000 });
             renderDeliveryZonesEditor();
         }
 
         function removeDeliveryZoneRow(idx) {
+            if (!Array.isArray(storeConfig.deliveryZones)) return;
             storeConfig.deliveryZones.splice(idx, 1);
             renderDeliveryZonesEditor();
         }
@@ -1927,280 +1828,235 @@
             el.innerHTML = DAYS_ORDER.map(day => {
                 const sch = storeConfig.operatingHours?.[day] || { isOpen: true, open: '09:00', close: '21:00' };
                 return `
-                    <div class="flex items-center justify-between gap-2 text-xs bg-slate-50 px-3 py-2 rounded-xl">
-                        <label class="flex items-center gap-2 w-24 font-bold text-slate-700 cursor-pointer">
-                            <input type="checkbox" data-day-open="${day}" ${sch.isOpen ? 'checked' : ''} class="accent-orange-600">
-                            ${day}
+                    <div class="flex items-center justify-between gap-2 text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/70">
+                        <label class="flex items-center gap-2 min-w-[90px] font-bold text-slate-700 cursor-pointer">
+                            <input type="checkbox" data-hours-open="${day}" ${sch.isOpen ? 'checked' : ''} class="accent-orange-600">
+                            <span>${day}</span>
                         </label>
                         <div class="flex items-center gap-1.5">
-                            <input type="time" data-day-start="${day}" value="${sch.open}" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px]">
-                            <span>-</span>
-                            <input type="time" data-day-end="${day}" value="${sch.close}" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px]">
+                            <input type="time" data-hours-start="${day}" value="${sch.open || '09:00'}"
+                                class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-xs outline-none">
+                            <span class="text-slate-400">-</span>
+                            <input type="time" data-hours-end="${day}" value="${sch.close || '21:00'}"
+                                class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-xs outline-none">
                         </div>
                     </div>
                 `;
             }).join('');
         }
 
+        function renderAdminCategories() {
+            const el = document.getElementById('admin-categories-list');
+            if (!el) return;
+            el.innerHTML = menuCategories.map(cat => {
+                const safeCat = cat.replace(/'/g, "\\'");
+                return `
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">
+                        ${cat}
+                        <button type="button" onclick="deleteCategory('${safeCat}')" class="text-slate-400 hover:text-red-600">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </span>
+                `;
+            }).join('');
+        }
+
+        function addNewCategory(e) {
+            e.preventDefault();
+            const input = document.getElementById('new-category-input');
+            const name = (input?.value || '').trim();
+            if (!name) return;
+            if (!menuCategories.includes(name)) {
+                menuCategories.push(name);
+                localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(menuCategories));
+                renderAdminCategories();
+                renderCategoryOptions();
+                showAdminToast(`Kategori "${name}" ditambahkan!`);
+            }
+            if (input) input.value = '';
+        }
+
+        function deleteCategory(cat) {
+            if (menuCategories.length <= 1) {
+                showAdminToast('Minimal harus ada 1 kategori.', 'error');
+                return;
+            }
+            if (!confirm(`Hapus kategori "${cat}"?`)) return;
+            menuCategories = menuCategories.filter(c => c !== cat);
+            localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(menuCategories));
+            renderAdminCategories();
+            renderCategoryOptions();
+            showAdminToast(`Kategori "${cat}" dihapus.`);
+        }
+
         function saveStoreSettings(e) {
             e.preventDefault();
-            storeConfig.storeName = document.getElementById('setting-store-name').value.trim();
-            storeConfig.waNumber = document.getElementById('setting-wa-number').value.trim();
-            const newPin = document.getElementById('setting-admin-pin').value.trim();
+            storeConfig.storeName = (document.getElementById('setting-store-name')?.value || '').trim() || 'Dapur Nusantara';
+            storeConfig.waNumber = (document.getElementById('setting-wa-number')?.value || '').replace(/[^0-9]/g, '');
+            const newPin = (document.getElementById('setting-admin-pin')?.value || '').trim();
             if (newPin) storeConfig.adminPin = newPin;
 
-            storeConfig.branches = Array.from(document.querySelectorAll('[data-branch-name]')).map((el, i) => ({
-                id: 'br_' + i,
-                name: el.value.trim(),
-                address: document.querySelector(`[data-branch-addr="${i}"]`)?.value.trim() || ''
-            })).filter(b => b.name);
+            const branchNames = document.querySelectorAll('[data-branch-name]');
+            storeConfig.branches = Array.from(branchNames).map((input, i) => ({
+                id: storeConfig.branches?.[i]?.id || ('br_' + Date.now() + '_' + i),
+                name: input.value.trim() || `Cabang ${i + 1}`,
+                address: (document.querySelector(`[data-branch-addr="${i}"]`)?.value || '').trim()
+            }));
 
-            storeConfig.deliveryZones = Array.from(document.querySelectorAll('[data-zone-name]')).map((el, i) => ({
-                id: 'zone_' + i,
-                name: el.value.trim(),
+            const zoneNames = document.querySelectorAll('[data-zone-name]');
+            storeConfig.deliveryZones = Array.from(zoneNames).map((input, i) => ({
+                id: storeConfig.deliveryZones?.[i]?.id || ('zone_' + Date.now() + '_' + i),
+                name: input.value.trim(),
                 fee: Number(document.querySelector(`[data-zone-fee="${i}"]`)?.value || 0)
             })).filter(z => z.name);
 
             DAYS_ORDER.forEach(day => {
+                if (!storeConfig.operatingHours) storeConfig.operatingHours = {};
                 storeConfig.operatingHours[day] = {
-                    isOpen: Boolean(document.querySelector(`[data-day-open="${day}"]`)?.checked),
-                    open: document.querySelector(`[data-day-start="${day}"]`)?.value || '09:00',
-                    close: document.querySelector(`[data-day-end="${day}"]`)?.value || '21:00'
+                    isOpen: Boolean(document.querySelector(`[data-hours-open="${day}"]`)?.checked),
+                    open: document.querySelector(`[data-hours-start="${day}"]`)?.value || '09:00',
+                    close: document.querySelector(`[data-hours-end="${day}"]`)?.value || '21:00'
                 };
             });
 
             localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
             applyAdminBranding();
             updateAdminStats();
+            document.getElementById('setting-admin-pin').value = '';
             showAdminToast('Pengaturan toko berhasil disimpan!');
         }
 
-        function renderAdminCategories() {
-            const el = document.getElementById('admin-categories-list');
-            if (!el) return;
-            el.innerHTML = menuCategories.map((c, i) => `
-                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
-                    ${c}
-                    <button type="button" onclick="deleteCategory(${i})" class="text-slate-400 hover:text-red-600"><i class="fa-solid fa-xmark"></i></button>
-                </span>
-            `).join('');
-        }
-
-        function addNewCategory(e) {
-            e.preventDefault();
-            const val = document.getElementById('new-category-input').value.trim();
-            if (!val) return;
-            if (!menuCategories.includes(val)) {
-                menuCategories.push(val);
-                localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(menuCategories));
-                renderCategoryOptions();
-                renderAdminCategories();
-                showAdminToast(`Kategori "${val}" ditambahkan!`);
-            }
-            document.getElementById('new-category-input').value = '';
-        }
-
-        function deleteCategory(idx) {
-            if (menuCategories.length <= 1) return;
-            menuCategories.splice(idx, 1);
-            localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(menuCategories));
-            renderCategoryOptions();
-            renderAdminCategories();
+        function syncThemeColorInputs(val) {
+            const hex = normalizeHexColor(val);
+            const picker = document.getElementById('setting-theme-color-picker');
+            const text = document.getElementById('setting-theme-hex-input');
+            if (picker && picker.value !== hex) picker.value = hex;
+            if (text && text.value !== val) text.value = hex;
         }
 
         function updateLogoPreviewFromInput() {
-            const url = document.getElementById('setting-logo-url').value.trim();
+            const url = (document.getElementById('setting-logo-url')?.value || '').trim();
             const el = document.getElementById('branding-logo-preview');
-            if (el) el.innerHTML = url
-                ? `<img src="${url}" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<i class=\\'fa-solid fa-utensils\\'></i>'">`
+            if (!el) return;
+            el.innerHTML = url
+                ? `<img src="${url}" alt="Logo" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<i class=\\'fa-solid fa-utensils\\'></i>'">`
                 : '<i class="fa-solid fa-utensils"></i>';
+        }
+
+        function clearLogoSetting() {
+            const input = document.getElementById('setting-logo-url');
+            if (input) input.value = '';
+            storeConfig.logoUrl = '';
+            updateLogoPreviewFromInput();
+        }
+
+        function saveBrandingSettings(e) {
+            e.preventDefault();
+            storeConfig.logoUrl = (document.getElementById('setting-logo-url')?.value || '').trim();
+            storeConfig.themeColor = normalizeHexColor(document.getElementById('setting-theme-hex-input')?.value);
+            storeConfig.bannerBadge = (document.getElementById('setting-banner-badge')?.value || '').trim();
+            storeConfig.bannerTitle = (document.getElementById('setting-banner-title')?.value || '').trim();
+            storeConfig.bannerDesc = (document.getElementById('setting-banner-desc')?.value || '').trim();
+
+            const slideImgs = document.querySelectorAll('[data-slide-img]');
+            storeConfig.bannerSlides = Array.from(slideImgs).map((input, i) => ({
+                imageUrl: input.value.trim(),
+                badge: (document.querySelector(`[data-slide-badge="${i}"]`)?.value || '').trim(),
+                title: (document.querySelector(`[data-slide-title="${i}"]`)?.value || '').trim(),
+                desc: (document.querySelector(`[data-slide-desc="${i}"]`)?.value || '').trim()
+            }));
+
+            localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
+            applyAdminBranding();
+            showAdminToast('Tampilan, tema & slide banner berhasil disimpan!');
         }
 
         function handleLogoFileUpload(event) {
             const file = event.target.files?.[0];
             if (!file) return;
-            const reader = new FileReader();
-            reader.onload = e => {
-                document.getElementById('setting-logo-url').value = e.target.result;
+            compressImageFile(file, 400, 0.82).then(({ dataUrl, origKB, newKB }) => {
+                const input = document.getElementById('setting-logo-url');
+                if (input) input.value = dataUrl;
                 updateLogoPreviewFromInput();
-            };
-            reader.readAsDataURL(file);
-        }
-
-        function clearLogoSetting() {
-            document.getElementById('setting-logo-url').value = '';
-            updateLogoPreviewFromInput();
-        }
-
-        function syncThemeColorInputs(val) {
-            const hex = normalizeHexColor(val);
-            document.getElementById('setting-theme-color-picker').value = hex;
-            document.getElementById('setting-theme-hex-input').value = hex;
-        }
-
-        function saveBrandingSettings(e) {
-            e.preventDefault();
-            storeConfig.logoUrl = document.getElementById('setting-logo-url').value.trim();
-            storeConfig.themeColor = normalizeHexColor(document.getElementById('setting-theme-hex-input').value);
-            storeConfig.bannerBadge = document.getElementById('setting-banner-badge').value.trim();
-            storeConfig.bannerTitle = document.getElementById('setting-banner-title').value.trim();
-            storeConfig.bannerDesc = document.getElementById('setting-banner-desc').value.trim();
-            localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
-            applyAdminBranding();
-            showAdminToast('Tampilan & tema berhasil disimpan!');
+                showAdminToast(`Logo dikompres (${origKB} KB → ${newKB} KB), siap disimpan!`);
+            }).catch(() => {
+                showAdminToast('Gagal memproses gambar logo.', 'error');
+            }).finally(() => {
+                event.target.value = '';
+            });
         }
 
         // =====================================================================
-        // BACKUP & RESTORE EXCEL (.xlsx)
+        // AUTO IMAGE COMPRESSOR (CANVAS) UNTUK LOGO, MENU & SLIDE BANNER
         // =====================================================================
-        function safeExcelCell(val) {
-            const str = String(val ?? '');
-            // Excel membatasi maksimal 32.767 karakter per sel
-            return str.length > 32000 ? str.slice(0, 32000) : str;
-        }
-
-        function downloadStoreBackupExcel() {
-            if (typeof XLSX === 'undefined') {
-                showAdminToast('Library Excel belum siap, coba muat ulang halaman.', 'error');
-                return;
-            }
-            try {
-                const wb = XLSX.utils.book_new();
-
-                const menuRows = menuItems.map(m => ({
-                    ...m,
-                    image: (m.image && String(m.image).startsWith('data:') && String(m.image).length > 32000) ? '' : (m.image || ''),
-                    variants: safeExcelCell(JSON.stringify(m.variants || null))
-                }));
-                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(menuRows.length ? menuRows : [{ id: '' }]), 'Menu');
-
-                const catRows = menuCategories.map(c => ({ category: c }));
-                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(catRows.length ? catRows : [{ category: '' }]), 'Kategori');
-
-                const safeConfig = { ...storeConfig };
-                if (safeConfig.logoUrl && String(safeConfig.logoUrl).startsWith('data:') && String(safeConfig.logoUrl).length > 32000) {
-                    safeConfig.logoUrl = '';
-                }
-                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ config: safeExcelCell(JSON.stringify(safeConfig)) }]), 'Pengaturan');
-
-                const couponRows = coupons.map(c => ({
-                    ...c,
-                    validDays: safeExcelCell(JSON.stringify(c.validDays || []))
-                }));
-                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(couponRows.length ? couponRows : [{ id: '' }]), 'Kupon');
-
-                const orderRows = orderHistory.map(o => ({
-                    ...o,
-                    items: safeExcelCell(JSON.stringify(o.items || []))
-                }));
-                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(orderRows.length ? orderRows : [{ id: '' }]), 'Pesanan');
-
-                XLSX.writeFile(wb, `Backup_Toko_${new Date().toISOString().slice(0, 10)}.xlsx`);
-                showAdminToast('Backup Excel berhasil didownload!');
-            } catch (err) {
-                console.error('Backup Excel gagal:', err);
-                showAdminToast('Gagal membuat backup Excel: ' + (err?.message || 'Error'), 'error');
-            }
-        }
-
-        function restoreStoreBackupExcel(event) {
-            const file = event.target.files?.[0];
-            if (!file || typeof XLSX === 'undefined') return;
-            const reader = new FileReader();
-            reader.onload = e => {
-                try {
-                    const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-                    if (wb.Sheets['Menu']) {
-                        const rows = XLSX.utils.sheet_to_json(wb.Sheets['Menu'], { defval: '' });
-                        menuItems = rows.map(r => normalizeAdminMenuItem({
-                            ...r,
-                            variants: r.variants ? JSON.parse(r.variants) : null
-                        }));
-                        localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
-                    }
-                    if (wb.Sheets['Kategori']) {
-                        const rows = XLSX.utils.sheet_to_json(wb.Sheets['Kategori'], { defval: '' });
-                        menuCategories = rows.map(r => r.category).filter(Boolean);
-                        localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(menuCategories));
-                    }
-                    if (wb.Sheets['Pengaturan']) {
-                        const rows = XLSX.utils.sheet_to_json(wb.Sheets['Pengaturan'], { defval: '' });
-                        if (rows[0]?.config) {
-                            storeConfig = { ...DEFAULT_CONFIG, ...JSON.parse(rows[0].config) };
-                            localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
+        function compressImageFile(file, maxWidth = 1200, quality = 0.8) {
+            return new Promise((resolve, reject) => {
+                const origKB = Math.max(1, Math.round(file.size / 1024));
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('FileReader error'));
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error('Image load error'));
+                    img.onload = () => {
+                        let w = img.naturalWidth || img.width;
+                        let h = img.naturalHeight || img.height;
+                        if (w > maxWidth) {
+                            h = Math.round((h * maxWidth) / w);
+                            w = maxWidth;
                         }
-                    }
-                    if (wb.Sheets['Kupon']) {
-                        const rows = XLSX.utils.sheet_to_json(wb.Sheets['Kupon'], { defval: '' });
-                        coupons = rows.map(r => ({ ...r, validDays: r.validDays ? JSON.parse(r.validDays) : [] }));
-                        localStorage.setItem(STORAGE_KEYS.COUPONS, JSON.stringify(coupons));
-                    }
-                    if (wb.Sheets['Pesanan']) {
-                        const rows = XLSX.utils.sheet_to_json(wb.Sheets['Pesanan'], { defval: '' });
-                        orderHistory = rows.map(r => ({ ...r, items: r.items ? JSON.parse(r.items) : [] }));
-                        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orderHistory));
-                    }
-                    refreshAllAdminViews();
-                    showAdminToast('Data toko berhasil dipulihkan dari backup!');
-                } catch (err) {
-                    console.error(err);
-                    showAdminToast('Gagal memulihkan file backup.', 'error');
-                } finally {
-                    event.target.value = '';
-                }
-            };
-            reader.readAsArrayBuffer(file);
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+
+                        // Utamakan WebP karena lebih kecil, fallback ke JPEG jika tidak didukung
+                        let dataUrl = canvas.toDataURL('image/webp', quality);
+                        if (!dataUrl.startsWith('data:image/webp')) {
+                            dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        }
+                        const newKB = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
+                        resolve({ dataUrl, origKB, newKB });
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
         }
 
-        // =====================================================================
-        // GOOGLE SHEETS CLOUD SYNC
-        // =====================================================================
         function updateCloudSyncBadge() {
             const badge = document.getElementById('cloud-sync-badge');
             if (!badge) return;
-            const active = Boolean((storeConfig.sheetApiUrl || '').trim());
-            badge.textContent = active ? 'Aktif' : 'Nonaktif';
-            badge.className = active
-                ? 'px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold shrink-0'
-                : 'px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold shrink-0';
+            const hasUrl = Boolean((storeConfig.sheetApiUrl || '').trim());
+            if (hasUrl) {
+                badge.textContent = 'Aktif';
+                badge.className = 'px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold shrink-0';
+            } else {
+                badge.textContent = 'Nonaktif';
+                badge.className = 'px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold shrink-0';
+            }
         }
 
         function saveCloudSheetUrl() {
-            storeConfig.sheetApiUrl = document.getElementById('setting-sheet-url').value.trim();
+            const url = (document.getElementById('setting-sheet-url')?.value || '').trim();
+            storeConfig.sheetApiUrl = url;
             localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
             updateCloudSyncBadge();
-            showAdminToast('URL Google Sheets disimpan!');
-        }
-
-        function fetchCloudViaJSONP(url) {
-            return new Promise((resolve, reject) => {
-                const cbName = '__adm_cb_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
-                const script = document.createElement('script');
-                const timer = setTimeout(() => { cleanup(); reject(new Error('Timeout')); }, 10000);
-                function cleanup() {
-                    clearTimeout(timer);
-                    delete window[cbName];
-                    if (script.parentNode) script.parentNode.removeChild(script);
-                }
-                window[cbName] = data => { cleanup(); resolve(data); };
-                const sep = url.includes('?') ? '&' : '?';
-                script.src = `${url}${sep}callback=${cbName}&_=${Date.now()}`;
-                script.onerror = () => { cleanup(); reject(new Error('JSONP failed')); };
-                document.body.appendChild(script);
-            });
+            showAdminToast(url ? 'URL Google Sheets disimpan!' : 'URL Google Sheets dikosongkan.');
+            if (url) syncOrdersFromCloud(true);
         }
 
         async function syncOrdersFromCloud(showToastMsg = false) {
             const url = (storeConfig.sheetApiUrl || '').trim();
-            if (!url) return;
+            if (!url) {
+                if (showToastMsg) showAdminToast('Isi URL Google Sheets terlebih dahulu.', 'error');
+                return;
+            }
             try {
-                let data = null;
-                try {
-                    const res = await fetch(url, { method: 'GET', redirect: 'follow' });
-                    data = JSON.parse(await res.text());
-                } catch (_) {
-                    data = await fetchCloudViaJSONP(url);
-                }
+                const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+                const data = JSON.parse(await res.text());
                 if (data && data.ok && Array.isArray(data.orders)) {
                     const prevIncoming = lastKnownIncomingCount;
                     orderHistory = data.orders;
