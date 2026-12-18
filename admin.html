@@ -365,7 +365,7 @@
             </section>
 
             <!-- TAB 5: PENGATURAN TOKO -->
-            <section id="tab-panel-settings" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <section id="tab-panel-settings" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                 <!-- Left Column: Store Info, Multi-Branch, Schedule -->
                 <form onsubmit="saveStoreSettings(event)" class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs space-y-4">
                     <h2 class="font-display font-bold text-base text-slate-900 border-b border-slate-100 pb-3">Pengaturan Toko</h2>
@@ -2253,33 +2253,30 @@
                 const origKB = Math.max(1, Math.round(file.size / 1024));
                 const reader = new FileReader();
                 reader.onerror = () => reject(new Error('FileReader error'));
-                reader.onload = (e) => {
+                reader.onload = (ev) => {
                     const img = new Image();
                     img.onerror = () => reject(new Error('Image load error'));
                     img.onload = () => {
-                        let w = img.naturalWidth || img.width;
-                        let h = img.naturalHeight || img.height;
-                        if (w > maxWidth) {
-                            h = Math.round((h * maxWidth) / w);
-                            w = maxWidth;
+                        let { width, height } = img;
+                        if (width > maxWidth) {
+                            height = Math.round((height * maxWidth) / width);
+                            width = maxWidth;
                         }
                         const canvas = document.createElement('canvas');
-                        canvas.width = w;
-                        canvas.height = h;
+                        canvas.width = width;
+                        canvas.height = height;
                         const ctx = canvas.getContext('2d');
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fillRect(0, 0, w, h);
-                        ctx.drawImage(img, 0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, width, height);
 
-                        // Utamakan WebP karena lebih kecil, fallback ke JPEG jika tidak didukung
                         let dataUrl = canvas.toDataURL('image/webp', quality);
-                        if (!dataUrl.startsWith('data:image/webp')) {
+                        if (!dataUrl || !dataUrl.startsWith('data:image/webp')) {
                             dataUrl = canvas.toDataURL('image/jpeg', quality);
                         }
-                        const newKB = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
+                        const approxBytes = Math.round((dataUrl.length * 3) / 4);
+                        const newKB = Math.max(1, Math.round(approxBytes / 1024));
                         resolve({ dataUrl, origKB, newKB });
                     };
-                    img.src = e.target.result;
+                    img.src = ev.target.result;
                 };
                 reader.readAsDataURL(file);
             });
@@ -2289,25 +2286,24 @@
             const badge = document.getElementById('cloud-sync-badge');
             if (!badge) return;
             const hasUrl = Boolean((storeConfig.sheetApiUrl || '').trim());
-            if (hasUrl) {
-                badge.textContent = 'Aktif';
-                badge.className = 'px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold shrink-0';
-            } else {
-                badge.textContent = 'Nonaktif';
-                badge.className = 'px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold shrink-0';
-            }
+            badge.textContent = hasUrl ? 'Aktif' : 'Nonaktif';
+            badge.className = hasUrl
+                ? 'px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold shrink-0'
+                : 'px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold shrink-0';
         }
 
         function saveCloudSheetUrl() {
-            const url = (document.getElementById('setting-sheet-url')?.value || '').trim();
-            storeConfig.sheetApiUrl = url;
+            const input = document.getElementById('setting-sheet-url');
+            storeConfig.sheetApiUrl = (input?.value || '').trim();
             localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
             updateCloudSyncBadge();
-            showAdminToast(url ? 'URL Google Sheets disimpan!' : 'URL Google Sheets dikosongkan.');
-            if (url) syncAllFromCloud(true);
+            showAdminToast(storeConfig.sheetApiUrl ? 'URL Google Sheets disimpan!' : 'URL Cloud dikosongkan.');
+            if (storeConfig.sheetApiUrl) {
+                syncAllFromCloud(false);
+            }
         }
 
-        async function syncStoreDataFromCloud(showToastMsg = false) {
+        async function syncOrdersFromCloud(showToastMsg = false) {
             const url = (storeConfig.sheetApiUrl || '').trim();
             if (!url) return false;
             try {
@@ -2330,10 +2326,64 @@
                     renderAdminOrders();
                     updateAdminStats();
                     if (showToastMsg) showAdminToast(`Berhasil tarik ${orderHistory.length} pesanan dari Sheets!`);
+                    return true;
                 }
             } catch (err) {
-                if (showToastMsg) showAdminToast('Gagal menarik data dari Sheets.', 'error');
+                if (showToastMsg) showAdminToast('Gagal menarik pesanan dari Sheets.', 'error');
             }
+            return false;
+        }
+
+        async function syncStoreDataFromCloud(showToastMsg = false) {
+            const url = (storeConfig.sheetApiUrl || '').trim();
+            if (!url) return false;
+            try {
+                const sep = url.includes('?') ? '&' : '?';
+                const res = await fetch(`${url}${sep}action=getStoreData&_=${Date.now()}`, { method: 'GET', redirect: 'follow' });
+                const data = JSON.parse(await res.text());
+                if (data && data.ok && data.data) {
+                    const d = data.data;
+                    let hasUpdates = false;
+                    if (Array.isArray(d.menuItems) && d.menuItems.length > 0) {
+                        menuItems = d.menuItems.map(normalizeAdminMenuItem);
+                        localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
+                        hasUpdates = true;
+                    }
+                    if (Array.isArray(d.categories) && d.categories.length > 0) {
+                        menuCategories = d.categories;
+                        localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(menuCategories));
+                        hasUpdates = true;
+                    }
+                    if (d.storeConfig && typeof d.storeConfig === 'object') {
+                        storeConfig = { ...DEFAULT_CONFIG, ...storeConfig, ...d.storeConfig };
+                        localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
+                        hasUpdates = true;
+                    }
+                    if (Array.isArray(d.coupons)) {
+                        coupons = d.coupons;
+                        localStorage.setItem(STORAGE_KEYS.COUPONS, JSON.stringify(coupons));
+                        hasUpdates = true;
+                    }
+                    if (hasUpdates) {
+                        refreshAllAdminViews();
+                    }
+                    if (showToastMsg) showAdminToast('Data toko (Menu, Kategori, Banner, Kupon) tersinkron dari Cloud!');
+                    return true;
+                }
+            } catch (err) {
+                if (showToastMsg) showAdminToast('Gagal menarik data toko dari Sheets.', 'error');
+            }
+            return false;
+        }
+
+        async function syncAllFromCloud(showToastMsg = false) {
+            const url = (storeConfig.sheetApiUrl || '').trim();
+            if (!url) {
+                if (showToastMsg) showAdminToast('Isi URL Google Sheets terlebih dahulu.', 'error');
+                return;
+            }
+            await syncStoreDataFromCloud(false);
+            await syncOrdersFromCloud(showToastMsg);
         }
 
         async function pushOrdersToCloud() {
@@ -2431,4 +2481,4 @@
         }
     </script>
 </body>
-</html></selection-tag>
+</html>
