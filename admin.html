@@ -1310,6 +1310,238 @@
             });
         }
 
+        function parseVariantInputString(title, optionsRaw) {
+            const cleanTitle = (title || '').trim();
+            const cleanOpts = (optionsRaw || '').trim();
+            if (!cleanTitle || !cleanOpts) return null;
+            const options = cleanOpts.split(',').map(part => {
+                const trimmed = part.trim();
+                if (!trimmed) return null;
+                const match = trimmed.match(/^(.*?)\s*\+\s*(\d+)$/);
+                if (match) {
+                    return { label: match[1].trim(), extraPrice: Number(match[2] || 0) };
+                }
+                return { label: trimmed, extraPrice: 0 };
+            }).filter(Boolean);
+            return options.length > 0 ? { title: cleanTitle, options } : null;
+        }
+
+        function saveMenuItem(e) {
+            e.preventDefault();
+            const id = document.getElementById('menu-id-input').value.trim();
+            const name = document.getElementById('menu-name-input').value.trim();
+            const category = document.getElementById('menu-category-input').value;
+            const price = Number(document.getElementById('menu-price-input').value || 0);
+            const prepTime = Number(document.getElementById('menu-prep-time-input').value || 0);
+            const prepUnit = document.getElementById('menu-prep-unit-input').value || 'minutes';
+            const description = document.getElementById('menu-desc-input').value.trim();
+            const badge = document.getElementById('menu-badge-input').value || '';
+            const image = document.getElementById('menu-image-input').value.trim();
+            const available = Boolean(document.getElementById('menu-available-input').checked);
+            const variants = parseVariantInputString(
+                document.getElementById('menu-variant-title-input').value,
+                document.getElementById('menu-variant-options-input').value
+            );
+
+            const itemData = {
+                id: id || ('menu_' + Date.now()),
+                name,
+                category,
+                price,
+                prepTime,
+                prepUnit,
+                description,
+                badge,
+                image,
+                available,
+                variants
+            };
+
+            if (id) {
+                const idx = menuItems.findIndex(m => String(m.id) === String(id));
+                if (idx !== -1) menuItems[idx] = itemData;
+                else menuItems.push(itemData);
+            } else {
+                menuItems.push(itemData);
+            }
+
+            localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
+            pushStoreSettingToCloud('menuItems', menuItems);
+            closeMenuModal();
+            renderAdminMenuTable();
+            updateAdminStats();
+            showAdminToast(id ? `Menu "${name}" diperbarui!` : `Menu "${name}" ditambahkan!`);
+        }
+
+        function toggleMenuAvailability(id) {
+            const idx = menuItems.findIndex(m => String(m.id) === String(id));
+            if (idx === -1) return;
+            menuItems[idx].available = !(menuItems[idx].available !== false);
+            localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
+            pushStoreSettingToCloud('menuItems', menuItems);
+            renderAdminMenuTable();
+            updateAdminStats();
+            showAdminToast(menuItems[idx].available ? 'Menu ditandai Tersedia.' : 'Menu ditandai Habis.');
+        }
+
+        function deleteMenuItem(id) {
+            const item = menuItems.find(m => String(m.id) === String(id));
+            if (!item) return;
+            if (!confirm(`Hapus menu "${item.name}"?`)) return;
+            menuItems = menuItems.filter(m => String(m.id) !== String(id));
+            localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
+            pushStoreSettingToCloud('menuItems', menuItems);
+            renderAdminMenuTable();
+            updateAdminStats();
+            showAdminToast(`Menu "${item.name}" dihapus.`);
+        }
+
+        function downloadMenuImportTemplate() {
+            if (typeof XLSX === 'undefined') {
+                showAdminToast('Library Excel belum siap. Coba muat ulang halaman.', 'error');
+                return;
+            }
+            const sampleRows = [
+                {
+                    Nama: 'Ayam Geprek Sambal Matah',
+                    Kategori: menuCategories[0] || 'Makanan Berat',
+                    Harga: 24000,
+                    WaktuMasak: 15,
+                    SatuanWaktu: 'minutes',
+                    Deskripsi: 'Ayam krispi dengan sambal matah segar.',
+                    URLFoto: 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=800&q=80',
+                    JudulVarian: 'Level Pedas',
+                    OpsiVarian: 'Tidak Pedas, Sedang, Pedas +2000',
+                    Tersedia: 'YA',
+                    Label: 'best_seller'
+                }
+            ];
+            const ws = XLSX.utils.json_to_sheet(sampleRows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Template_Menu');
+            XLSX.writeFile(wb, 'Template_Import_Menu.xlsx');
+            showAdminToast('Template Excel berhasil diunduh!');
+        }
+
+        function importBulkMenusExcel(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(data, { type: 'array' });
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(ws);
+                    let addedCount = 0;
+                    let catChanged = false;
+                    rows.forEach((r, idx) => {
+                        const name = String(r.Nama || r.name || '').trim();
+                        if (!name) return;
+                        const category = String(r.Kategori || r.category || menuCategories[0] || 'Makanan Berat').trim();
+                        if (!menuCategories.includes(category)) {
+                            menuCategories.push(category);
+                            catChanged = true;
+                        }
+                        const rawLabel = String(r.Label || r.badge || '').trim().toLowerCase();
+                        const badge = ['best_seller', 'new', 'promo'].includes(rawLabel) ? rawLabel : '';
+                        menuItems.push({
+                            id: 'menu_' + Date.now() + '_' + idx,
+                            name,
+                            category,
+                            price: Number(r.Harga || r.price || 0),
+                            prepTime: Number(r.WaktuMasak || r.prepTime || 0),
+                            prepUnit: String(r.SatuanWaktu || r.prepUnit || 'minutes') === 'hours' ? 'hours' : 'minutes',
+                            description: String(r.Deskripsi || r.description || '').trim(),
+                            image: String(r.URLFoto || r.image || '').trim(),
+                            variants: parseVariantInputString(r.JudulVarian || '', r.OpsiVarian || ''),
+                            available: String(r.Tersedia || 'YA').toUpperCase() !== 'TIDAK',
+                            badge
+                        });
+                        addedCount++;
+                    });
+                    if (catChanged) {
+                        localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(menuCategories));
+                        pushStoreSettingToCloud('categories', menuCategories);
+                    }
+                    localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
+                    pushStoreSettingToCloud('menuItems', menuItems);
+                    refreshAllAdminViews();
+                    showAdminToast(`Berhasil import ${addedCount} menu dari Excel!`);
+                } catch (err) {
+                    showAdminToast('Gagal membaca file Excel.', 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function downloadStoreBackupExcel() {
+            if (typeof XLSX === 'undefined') {
+                showAdminToast('Library Excel belum siap.', 'error');
+                return;
+            }
+            try {
+                const wb = XLSX.utils.book_new();
+                const safeStr = (val) => {
+                    const s = JSON.stringify(val);
+                    const chunks = [];
+                    const MAX_CELL = 30000;
+                    for (let i = 0; i < s.length; i += MAX_CELL) {
+                        chunks.push({ index: Math.floor(i / MAX_CELL), data: s.slice(i, i + MAX_CELL) });
+                    }
+                    return chunks.length ? chunks : [{ index: 0, data: 'null' }];
+                };
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(safeStr(menuItems)), 'Menu_JSON');
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(safeStr(menuCategories)), 'Categories_JSON');
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(safeStr(storeConfig)), 'Config_JSON');
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(safeStr(coupons)), 'Coupons_JSON');
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(safeStr(orderHistory)), 'Orders_JSON');
+                XLSX.writeFile(wb, `Backup_Toko_${new Date().toISOString().slice(0, 10)}.xlsx`);
+                showAdminToast('Backup Excel berhasil diunduh!');
+            } catch (err) {
+                console.error(err);
+                showAdminToast('Gagal membuat file backup Excel.', 'error');
+            }
+        }
+
+        function restoreStoreBackupExcel(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                    const readChunked = (sheetName) => {
+                        const ws = wb.Sheets[sheetName];
+                        if (!ws) return null;
+                        const rows = XLSX.utils.sheet_to_json(ws);
+                        rows.sort((a, b) => Number(a.index || 0) - Number(b.index || 0));
+                        return JSON.parse(rows.map(r => r.data || '').join(''));
+                    };
+                    const m = readChunked('Menu_JSON');
+                    const c = readChunked('Categories_JSON');
+                    const cfg = readChunked('Config_JSON');
+                    const cpn = readChunked('Coupons_JSON');
+                    const ord = readChunked('Orders_JSON');
+                    if (Array.isArray(m)) { menuItems = m.map(normalizeAdminMenuItem); localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems)); }
+                    if (Array.isArray(c)) { menuCategories = c; localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(menuCategories)); }
+                    if (cfg && typeof cfg === 'object') { storeConfig = { ...DEFAULT_CONFIG, ...cfg }; localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig)); }
+                    if (Array.isArray(cpn)) { coupons = cpn; localStorage.setItem(STORAGE_KEYS.COUPONS, JSON.stringify(coupons)); }
+                    if (Array.isArray(ord)) { orderHistory = ord; localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orderHistory)); }
+                    refreshAllAdminViews();
+                    pushStoreDataToCloud(false);
+                    showAdminToast('Data toko berhasil dipulihkan dari Backup Excel!');
+                } catch (err) {
+                    showAdminToast('Gagal memulihkan file backup Excel.', 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
         function handleHistoryPeriodChange() {
             const period = document.getElementById('history-filter-period')?.value || 'ALL';
             document.getElementById('history-filter-date')?.classList.toggle('hidden', period !== 'CUSTOM');
