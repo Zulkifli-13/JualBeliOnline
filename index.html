@@ -682,6 +682,7 @@
                 badge: String(raw.badge || ''),
                 isPO: Boolean(raw.isPO),
                 poQuota: Number(raw.poQuota || 0),
+                poReadyDate: String(raw.poReadyDate || ''),
                 poNote: String(raw.poNote || '')
             };
         }
@@ -1348,6 +1349,7 @@
                     note,
                     prepMinutes,
                     isPO: Boolean(currentModalItem.isPO),
+                    poReadyDate: currentModalItem.poReadyDate || '',
                     poNote: currentModalItem.poNote || ''
                 });
             }
@@ -1592,27 +1594,43 @@
 
         function getTodayDateString() {
             const now = new Date();
-            const yyyy = now.getFullYear();
-            const mm = String(now.getMonth() + 1).padStart(2, '0');
-            const dd = String(now.getDate()).padStart(2, '0');
-            return `${yyyy}-${mm}-${dd}`;
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
         }
 
-        function formatDateID(isoDate) {
-            if (!isoDate) return '';
-            const parts = isoDate.split('-').map(Number);
-            if (parts.length !== 3) return isoDate;
-            const d = new Date(parts[0], parts[1] - 1, parts[2]);
-            return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        function formatDateID(dateStr) {
+            if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '';
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dateObj = new Date(y, m - 1, d);
+            return dateObj.toLocaleDateString('id-ID', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            });
+        }
+
+        function getMinScheduleDate() {
+            const todayStr = getTodayDateString();
+            let minDate = todayStr;
+            cart.forEach(cItem => {
+                const liveMenu = menuItems.find(m => String(m.id) === String(cItem.menuId));
+                const isPoItem = Boolean(liveMenu?.isPO || cItem.isPO);
+                const readyDate = (liveMenu?.poReadyDate || cItem.poReadyDate || '').trim();
+                if (isPoItem && readyDate && /^\d{4}-\d{2}-\d{2}$/.test(readyDate) && readyDate > minDate) {
+                    minDate = readyDate;
+                }
+            });
+            return minDate;
         }
 
         function updateScheduleConstraints() {
             const dateInput = document.getElementById('checkout-schedule-date');
+            const minDateStr = getMinScheduleDate();
+            const isFuturePoMin = minDateStr > getTodayDateString();
             if (dateInput) {
-                const todayStr = getTodayDateString();
-                dateInput.min = todayStr;
-                if (!dateInput.value || dateInput.value < todayStr) {
-                    dateInput.value = todayStr;
+                dateInput.min = minDateStr;
+                if (!dateInput.value || dateInput.value < minDateStr) {
+                    dateInput.value = minDateStr;
                 }
             }
 
@@ -1626,7 +1644,16 @@
             const customTimeInput = document.getElementById('checkout-custom-time');
             const hintEl = document.getElementById('earliest-ready-hint');
 
-            if (maxPrepMins > 0) {
+            if (isFuturePoMin) {
+                if (maxPrepMins > 0) {
+                    prepBadge.classList.remove('hidden');
+                    maxPrepLabel.textContent = formatMinutesHuman(maxPrepMins);
+                } else {
+                    prepBadge.classList.add('hidden');
+                }
+                scheduleTypeSelect.options[0].textContent = 'Secepatnya (Saat Ready PO)';
+                hintEl.textContent = `Pesanan PO hanya dapat diantar/diambil mulai ${formatDateID(minDateStr)}.`;
+            } else if (maxPrepMins > 0) {
                 prepBadge.classList.remove('hidden');
                 maxPrepLabel.textContent = formatMinutesHuman(maxPrepMins);
                 scheduleTypeSelect.options[0].textContent = `Secepatnya (± ${earliestHHMM})`;
@@ -1637,7 +1664,7 @@
                 hintEl.textContent = `Dapat dipesan mulai pukul ${earliestHHMM}.`;
             }
 
-            customTimeInput.min = earliestHHMM;
+            customTimeInput.min = isFuturePoMin ? '' : earliestHHMM;
             if (!customTimeInput.value) {
                 customTimeInput.value = earliestHHMM;
             }
@@ -1665,6 +1692,14 @@
             const dateInput = document.getElementById('checkout-schedule-date');
             const timeInput = document.getElementById('checkout-custom-time');
             const errorEl = document.getElementById('schedule-time-error');
+
+            const minDateStr = getMinScheduleDate();
+            if (dateInput && dateInput.value && dateInput.value < minDateStr) {
+                dateInput.value = minDateStr;
+                errorEl.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i> Pesanan PO baru ready mulai <strong>${formatDateID(minDateStr)}</strong>.`;
+                errorEl.classList.remove('hidden');
+                return false;
+            }
 
             if (type !== 'scheduled' || !timeInput.value) {
                 errorEl.classList.add('hidden');
