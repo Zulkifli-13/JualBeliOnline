@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporan Penjualan - Dapur Nusantara</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js untuk Grafik Tren Omzet -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen pb-14">
+
+    <!-- Sticky Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-sm shrink-0">
+                    <i class="fa-solid fa-chart-line"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 id="report-store-name" class="font-display font-extrabold text-base text-slate-900 truncate">Dashboard Laporan</h1>
+                    <p class="text-[11px] font-medium text-slate-500 truncate">Ringkasan Penjualan & Arsip Sheet Laporan</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="syncReportFromCloud()" id="btn-sync-report"
+                    class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span class="hidden sm:inline">Sinkron Sheet Laporan</span>
+                </button>
+                <a href="admin.html" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-all">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span class="hidden sm:inline">Kembali ke Admin</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+        <!-- Info Banner -->
+        <div id="report-source-banner" class="bg-white border border-slate-200/80 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-slate-600 font-medium">
+                <i class="fa-solid fa-circle-info text-emerald-600 mr-1.5"></i>
+                Sumber data: <strong id="report-source-label">Lokal (browser)</strong> — Arsip di sheet <strong>Laporan</strong> tetap aman meski pesanan di Admin dihapus.
+            </span>
+            <span id="report-last-updated" class="text-[11px] text-slate-400"></span>
+        </div>
+
+        <!-- 4 Summary KPI Cards -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                    <p class="text-xs font-semibold text-slate-500">Omzet Hari Ini</p>
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-coins"></i>
+                    </div>
+                </div>
+                <p id="kpi-today-revenue" class="font-display font-extrabold text-xl sm:text-2xl text-emerald-600">Rp 0</p>
+                <p id="kpi-today-count" class="text-[11px] text-slate-400">0 pesanan selesai</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                    <p class="text-xs font-semibold text-slate-500">Omzet Bulan Ini</p>
+                    <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-calendar-check"></i>
+                    </div>
+                </div>
+                <p id="kpi-month-revenue" class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">Rp 0</p>
+                <p id="kpi-month-count" class="text-[11px] text-slate-400">0 pesanan selesai</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                    <p class="text-xs font-semibold text-slate-500">Rata-rata Nilai Order</p>
+                    <div class="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-receipt"></i>
+                    </div>
+                </div>
+                <p id="kpi-avg-order" class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">Rp 0</p>
+                <p class="text-[11px] text-slate-400">Per transaksi selesai</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                    <p class="text-xs font-semibold text-slate-500">Total Pesanan Selesai</p>
+                    <div class="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-circle-check"></i>
+                    </div>
+                </div>
+                <p id="kpi-total-completed" class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">0</p>
+                <p id="kpi-total-revenue" class="text-[11px] text-slate-400">Total: Rp 0</p>
+            </div>
+        </section>
+
+        <!-- Charts & Top 5 Menu -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <!-- Grafik Tren Omzet 7 Hari Terakhir -->
+            <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="font-display font-bold text-base text-slate-900">Tren Omzet 7 Hari Terakhir</h2>
+                        <p class="text-xs text-slate-500">Berdasarkan pesanan berstatus Selesai.</p>
+                    </div>
+                </div>
+                <div class="relative h-64 w-full">
+                    <canvas id="revenue-chart"></canvas>
+                </div>
+            </div>
+
+            <!-- Tabel Top 5 Menu Terlaris -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col">
+                <div class="mb-4">
+                    <h2 class="font-display font-bold text-base text-slate-900">Top 5 Menu Terlaris</h2>
+                    <p class="text-xs text-slate-500">Berdasarkan jumlah porsi terjual.</p>
+                </div>
+                <div class="overflow-x-auto flex-1">
+                    <table class="w-full text-left text-xs">
+                        <thead class="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                            <tr>
+                                <th class="pb-2 font-bold">Menu</th>
+                                <th class="pb-2 font-bold text-right">Porsi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="top-menus-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const STORAGE_KEYS = {
+            CONFIG: 'dapur_nusantara_config_v1',
+            ORDERS: 'dapur_nusantara_orders_v1'
+        };
+
+        let storeConfig = {};
+        let reportOrders = [];
+        let revenueChart = null;
+
+        function formatRupiah(num) {
+            return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+        }
+
+        function getOrderDate(o) {
+            const match = String(o.id || '').match(/(\d{10,13})/);
+            if (match) {
+                const ts = Number(match[1]);
+                const d = new Date(match[1].length === 10 ? ts * 1000 : ts);
+                if (!isNaN(d.getTime())) return d;
+            }
+            const parsed = new Date(o.createdAt);
+            return isNaN(parsed.getTime()) ? new Date() : parsed;
+        }
+
+        function dateKey(d) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function loadLocal() {
+            try { storeConfig = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG) || '{}'); } catch (e) { storeConfig = {}; }
+            try { reportOrders = JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS) || '[]'); } catch (e) { reportOrders = []; }
+            if (storeConfig.storeName) {
+                document.getElementById('report-store-name').textContent = `Laporan • ${storeConfig.storeName}`;
+            }
+        }
+
+        function fetchViaJSONP(url) {
+            return new Promise((resolve, reject) => {
+                const cbName = '__rep_cb_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
+                const script = document.createElement('script');
+                const timer = setTimeout(() => { cleanup(); reject(new Error('Timeout')); }, 10000);
+                function cleanup() {
+                    clearTimeout(timer);
+                    delete window[cbName];
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                }
+                window[cbName] = (data) => { cleanup(); resolve(data); };
+                const sep = url.includes('?') ? '&' : '?';
+                script.src = `${url}${sep}sheet=laporan&callback=${cbName}&_=${Date.now()}`;
+                script.onerror = () => { cleanup(); reject(new Error('JSONP failed')); };
+                document.body.appendChild(script);
+            });
+        }
+
+        async function syncReportFromCloud() {
+            const url = (storeConfig.sheetApiUrl || '').trim();
+            if (!url) return;
+            const btn = document.getElementById('btn-sync-report');
+            if (btn) btn.disabled = true;
+            try {
+                const sep = url.includes('?') ? '&' : '?';
+                let data = null;
+                try {
+                    const res = await fetch(`${url}${sep}sheet=laporan`, { method: 'GET', redirect: 'follow' });
+                    data = JSON.parse(await res.text());
+                } catch (_) {
+                    data = await fetchViaJSONP(url);
+                }
+                if (data && data.ok && Array.isArray(data.orders)) {
+                    reportOrders = data.orders;
+                    document.getElementById('report-source-label').textContent = 'Google Sheets (Sheet Laporan)';
+                    document.getElementById('report-last-updated').textContent = 'Diperbarui: ' + new Date().toLocaleTimeString('id-ID');
+                    renderDashboard();
+                }
+            } catch (err) {
+                console.warn('Gagal sinkron sheet Laporan:', err);
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        function renderDashboard() {
+            const completed = reportOrders.filter(o => o.status === 'completed');
+            const now = new Date();
+            const todayKey = dateKey(now);
+
+            const todayOrders = completed.filter(o => dateKey(getOrderDate(o)) === todayKey);
+            const todayRev = todayOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+
+            const monthOrders = completed.filter(o => {
+                const d = getOrderDate(o);
+                return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+            });
+            const monthRev = monthOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+
+            const totalRev = completed.reduce((s, o) => s + Number(o.total || 0), 0);
+            const avgOrder = completed.length > 0 ? Math.round(totalRev / completed.length) : 0;
+
+            document.getElementById('kpi-today-revenue').textContent = formatRupiah(todayRev);
+            document.getElementById('kpi-today-count').textContent = `${todayOrders.length} pesanan selesai`;
+            document.getElementById('kpi-month-revenue').textContent = formatRupiah(monthRev);
+            document.getElementById('kpi-month-count').textContent = `${monthOrders.length} pesanan selesai`;
+            document.getElementById('kpi-avg-order').textContent = formatRupiah(avgOrder);
+            document.getElementById('kpi-total-completed').textContent = completed.length;
+            document.getElementById('kpi-total-revenue').textContent = `Total: ${formatRupiah(totalRev)}`;
+
+            // Tren 7 hari terakhir
+            const labels = [];
+            const totals = [];
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(now);
+                d.setDate(now.getDate() - i);
+                const key = dateKey(d);
+                labels.push(d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }));
+                const sum = completed
+                    .filter(o => dateKey(getOrderDate(o)) === key)
+                    .reduce((s, o) => s + Number(o.total || 0), 0);
+                totals.push(sum);
+            }
+
+            const ctx = document.getElementById('revenue-chart').getContext('2d');
+            if (revenueChart) revenueChart.destroy();
+            revenueChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'Omzet (Rp)',
+                        data: totals,
+                        backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                        borderRadius: 8,
+                        maxBarThickness: 42
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: v => 'Rp ' + Number(v).toLocaleString('id-ID')
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Top 5 Menu Terlaris
+            const menuMap = new Map();
+            completed.forEach(o => {
+                (Array.isArray(o.items) ? o.items : []).forEach(it => {
+                    const name = String(it.name || 'Menu').trim();
+                    menuMap.set(name, (menuMap.get(name) || 0) + Number(it.qty || 1));
+                });
+            });
+            const top5 = Array.from(menuMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+            const tbody = document.getElementById('top-menus-tbody');
+            if (top5.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="2" class="py-8 text-center text-slate-400">Belum ada data penjualan.</td></tr>`;
+            } else {
+                tbody.innerHTML = top5.map(([name, qty], i) => `
+                    <tr>
+                        <td class="py-2.5 pr-2 font-semibold text-slate-800">
+                            <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold mr-1.5">${i + 1}</span>
+                            ${name}
+                        </td>
+                        <td class="py-2.5 text-right font-extrabold text-emerald-600">${qty}x</td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        loadLocal();
+        renderDashboard();
+        syncReportFromCloud();
+    </script>
+</body>
+</html>

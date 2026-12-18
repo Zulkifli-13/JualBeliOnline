@@ -360,9 +360,33 @@
 
             <!-- Drawer Footer -->
             <div class="p-5 bg-slate-50 border-t border-slate-200 space-y-3 shrink-0">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-slate-500">Total Pembayaran</span>
-                    <span id="drawer-total-price" class="font-display font-extrabold text-xl text-brand-600">Rp 0</span>
+                <!-- Kupon Promo / Kode Voucher -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="checkout-coupon-input" placeholder="Punya Kode Promo?"
+                            oninput="this.value = this.value.toUpperCase().replace(/\s+/g, '')"
+                            class="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-brand-500 text-xs font-mono font-bold uppercase outline-none">
+                        <button type="button" onclick="applyPromoCoupon()"
+                            class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 transition-all">
+                            Pakai
+                        </button>
+                    </div>
+                    <div id="applied-coupon-info" class="hidden flex items-center justify-between text-[11px] bg-emerald-50 border border-emerald-200/80 text-emerald-700 px-3 py-1.5 rounded-xl font-semibold">
+                        <span id="applied-coupon-label"><i class="fa-solid fa-ticket mr-1"></i> Kupon aktif</span>
+                        <button type="button" onclick="removeAppliedCoupon()" class="text-red-500 hover:underline font-bold ml-2">Hapus</button>
+                    </div>
+                    <p id="coupon-error-msg" class="hidden text-[11px] text-red-600 font-semibold"></p>
+                </div>
+
+                <div class="space-y-1">
+                    <div id="drawer-discount-row" class="hidden flex items-center justify-between text-xs text-emerald-600 font-semibold">
+                        <span>Diskon Promo</span>
+                        <span id="drawer-discount-amount">- Rp 0</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-500">Total Pembayaran</span>
+                        <span id="drawer-total-price" class="font-display font-extrabold text-xl text-brand-600">Rp 0</span>
+                    </div>
                 </div>
                 <button type="button" onclick="handleSubmitOrderClick()" id="btn-submit-wa"
                     class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all active:scale-95">
@@ -379,6 +403,7 @@
             CATEGORIES: 'dapur_nusantara_categories_v1',
             CONFIG: 'dapur_nusantara_config_v1',
             ORDERS: 'dapur_nusantara_orders_v1',
+            COUPONS: 'dapur_nusantara_coupons_v1',
             CART: 'dapur_nusantara_cart_v1'
         };
 
@@ -562,6 +587,8 @@
         let menuCategories = [];
         let storeConfig = { ...DEFAULT_CONFIG };
         let cart = [];
+        let availableCoupons = [];
+        let appliedCoupon = null;
         let activeCategory = 'Semua';
         let searchQuery = '';
         let currentModalItem = null;
@@ -697,95 +724,17 @@
                     cart = [];
                 }
             }
-        }
 
-        function applyStoreBranding() {
-            const storeName = storeConfig.storeName || 'Dapur Nusantara';
-            document.title = `${storeName} - Pesan Makanan Online`;
-            document.getElementById('header-store-name').textContent = storeName;
-
-            // Theme Color
-            applyStoreTheme(storeConfig.themeColor || '#ea580c');
-
-            // Logo
-            const logoContainer = document.getElementById('store-logo-container');
-            if (logoContainer) {
-                logoContainer.innerHTML = '';
-                if (storeConfig.logoUrl) {
-                    const img = document.createElement('img');
-                    img.src = storeConfig.logoUrl;
-                    img.alt = storeName;
-                    img.className = 'w-full h-full object-cover';
-                    img.onerror = function () {
-                        logoContainer.innerHTML = '<i class="fa-solid fa-utensils"></i>';
-                    };
-                    logoContainer.appendChild(img);
-                } else {
-                    logoContainer.innerHTML = '<i class="fa-solid fa-utensils"></i>';
+            const savedCoupons = localStorage.getItem(STORAGE_KEYS.COUPONS);
+            if (savedCoupons) {
+                try {
+                    const parsed = JSON.parse(savedCoupons);
+                    availableCoupons = Array.isArray(parsed) ? parsed : [];
+                } catch (e) {
+                    availableCoupons = [];
                 }
-            }
-
-            // Banner Content
-            document.getElementById('hero-banner-badge').textContent = storeConfig.bannerBadge || DEFAULT_CONFIG.bannerBadge;
-            document.getElementById('hero-banner-title').textContent = storeConfig.bannerTitle || DEFAULT_CONFIG.bannerTitle;
-            document.getElementById('hero-banner-desc').textContent = storeConfig.bannerDesc || DEFAULT_CONFIG.bannerDesc;
-
-            // Today's Operating Hours & Store Status
-            const now = new Date();
-            const todayName = DAYS_MAP_JS[now.getDay()];
-            const todaySchedule = storeConfig.operatingHours?.[todayName] || { isOpen: true, open: '09:00', close: '21:00' };
-            const statusBadge = document.getElementById('store-status-badge');
-            const hoursEl = document.getElementById('header-today-hours');
-
-            const [openH, openM] = String(todaySchedule.open || '09:00').split(':').map(Number);
-            const [closeH, closeM] = String(todaySchedule.close || '21:00').split(':').map(Number);
-            const nowMinutes = now.getHours() * 60 + now.getMinutes();
-            const isWithinHours = nowMinutes >= (openH * 60 + openM) && nowMinutes < (closeH * 60 + closeM);
-
-            if (!storeConfig.isOpen) {
-                statusBadge.textContent = '● Tutup';
-                statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-600 border border-red-200/60 shrink-0';
-                hoursEl.innerHTML = `<i class="fa-regular fa-clock mr-1 text-red-500"></i> Tutup Sementara`;
-            } else if (!todaySchedule.isOpen) {
-                statusBadge.textContent = `● Libur`;
-                statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200/60 shrink-0';
-                hoursEl.innerHTML = `<i class="fa-regular fa-clock mr-1 text-amber-600"></i> ${todayName}: Libur`;
-            } else if (!isWithinHours) {
-                statusBadge.textContent = '● Tutup';
-                statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-600 border border-red-200/60 shrink-0';
-                hoursEl.innerHTML = `<i class="fa-regular fa-clock mr-1 text-red-500"></i> ${todayName}: ${todaySchedule.open} - ${todaySchedule.close}`;
             } else {
-                statusBadge.textContent = '● Buka';
-                statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60 shrink-0';
-                hoursEl.innerHTML = `<i class="fa-regular fa-clock mr-1 text-brand-600"></i> ${todayName}: ${todaySchedule.open} - ${todaySchedule.close}`;
-            }
-
-            // Populate Pickup Branches Dropdown
-            populatePickupBranches();
-        }
-
-        function populatePickupBranches() {
-            const selectEl = document.getElementById('checkout-pickup-branch');
-            if (!selectEl) return;
-            const branches = storeConfig.branches && storeConfig.branches.length > 0
-                ? storeConfig.branches
-                : DEFAULT_CONFIG.branches;
-
-            selectEl.innerHTML = branches.map((br, idx) =>
-                `<option value="${idx}">${br.name}</option>`
-            ).join('');
-            updateSelectedBranchAddress();
-        }
-
-        function updateSelectedBranchAddress() {
-            const selectEl = document.getElementById('checkout-pickup-branch');
-            const infoEl = document.getElementById('selected-branch-address-info');
-            if (!selectEl || !infoEl) return;
-
-            const idx = Number(selectEl.value || 0);
-            const branch = (storeConfig.branches || [])[idx];
-            if (branch) {
-                infoEl.innerHTML = `<i class="fa-solid fa-location-dot text-brand-600 mr-1"></i> ${branch.address || 'Alamat cabang belum diisi'}`;
+                availableCoupons = [];
             }
         }
 
@@ -841,6 +790,79 @@
         // =====================================================================
         // CATEGORY & MENU RENDERING
         // =====================================================================
+        function applyStoreBranding() {
+            const name = storeConfig.storeName || 'Dapur Nusantara';
+            document.title = `${name} - Pesan Makanan Online`;
+            const headerName = document.getElementById('header-store-name');
+            if (headerName) headerName.textContent = name;
+
+            applyStoreTheme(storeConfig.themeColor || '#ea580c');
+
+            const logoContainer = document.getElementById('store-logo-container');
+            if (logoContainer) {
+                logoContainer.innerHTML = storeConfig.logoUrl
+                    ? `<img src="${storeConfig.logoUrl}" alt="Logo" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<i class=\\'fa-solid fa-utensils\\'></i>'">`
+                    : '<i class="fa-solid fa-utensils"></i>';
+            }
+
+            const badgeEl = document.getElementById('hero-banner-badge');
+            const titleEl = document.getElementById('hero-banner-title');
+            const descEl = document.getElementById('hero-banner-desc');
+            if (badgeEl && storeConfig.bannerBadge) badgeEl.textContent = storeConfig.bannerBadge;
+            if (titleEl && storeConfig.bannerTitle) titleEl.textContent = storeConfig.bannerTitle;
+            if (descEl && storeConfig.bannerDesc) descEl.textContent = storeConfig.bannerDesc;
+
+            // Status Buka / Tutup & Jam Hari Ini
+            const now = new Date();
+            const todayName = DAYS_MAP_JS[now.getDay()];
+            const sch = storeConfig.operatingHours?.[todayName] || { isOpen: true, open: '09:00', close: '21:00' };
+            const [oH, oM] = String(sch.open || '09:00').split(':').map(Number);
+            const [cH, cM] = String(sch.close || '21:00').split(':').map(Number);
+            const nowMins = now.getHours() * 60 + now.getMinutes();
+            const withinHours = nowMins >= (oH * 60 + oM) && nowMins < (cH * 60 + cM);
+
+            const statusBadge = document.getElementById('store-status-badge');
+            const hoursEl = document.getElementById('header-today-hours');
+            if (statusBadge) {
+                if (!storeConfig.isOpen || !sch.isOpen || !withinHours) {
+                    statusBadge.textContent = '● Tutup';
+                    statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200/60 shrink-0';
+                } else {
+                    statusBadge.textContent = '● Buka';
+                    statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60 shrink-0';
+                }
+            }
+            if (hoursEl) {
+                hoursEl.innerHTML = sch.isOpen
+                    ? `<i class="fa-regular fa-clock mr-1 text-brand-600"></i> Hari ini (${todayName}): ${sch.open} - ${sch.close}`
+                    : `<i class="fa-regular fa-clock mr-1 text-red-500"></i> Hari ini (${todayName}): Libur`;
+            }
+
+            // Dropdown Cabang Pickup
+            const branchSelect = document.getElementById('checkout-pickup-branch');
+            if (branchSelect) {
+                const branches = Array.isArray(storeConfig.branches) && storeConfig.branches.length > 0
+                    ? storeConfig.branches
+                    : [{ id: 'br_1', name: 'Cabang Pusat', address: '' }];
+                const prevIdx = branchSelect.value;
+                branchSelect.innerHTML = branches.map((b, i) => `<option value="${i}">${b.name || `Cabang ${i + 1}`}</option>`).join('');
+                if (prevIdx && Number(prevIdx) < branches.length) branchSelect.value = prevIdx;
+                updateSelectedBranchAddress();
+            }
+        }
+
+        function updateSelectedBranchAddress() {
+            const branchSelect = document.getElementById('checkout-pickup-branch');
+            const infoEl = document.getElementById('selected-branch-address-info');
+            if (!branchSelect || !infoEl) return;
+            const idx = Number(branchSelect.value || 0);
+            const branch = (storeConfig.branches || [])[idx];
+            const span = infoEl.querySelector('span');
+            if (span) {
+                span.textContent = branch?.address ? branch.address : 'Alamat cabang belum diatur.';
+            }
+        }
+
         function formatRupiah(num) {
             return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
         }
@@ -1134,12 +1156,118 @@
             localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
         }
 
+        function getCartSubtotal() {
+            return cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+        }
+
+        function calculateCouponDiscount(subtotal) {
+            if (!appliedCoupon || subtotal <= 0) return 0;
+            if (appliedCoupon.type === 'free_product') return 0;
+            if (subtotal < Number(appliedCoupon.minSpend || 0)) return 0;
+            if (appliedCoupon.type === 'percent') {
+                let disc = Math.round(subtotal * (Number(appliedCoupon.value || 0) / 100));
+                const maxDisc = Number(appliedCoupon.maxDiscount || 0);
+                if (maxDisc > 0) disc = Math.min(disc, maxDisc);
+                return Math.min(subtotal, disc);
+            }
+            return Math.min(subtotal, Number(appliedCoupon.value || 0));
+        }
+
+        function applyPromoCoupon() {
+            const input = document.getElementById('checkout-coupon-input');
+            const errEl = document.getElementById('coupon-error-msg');
+            const code = (input?.value || '').trim().toUpperCase();
+            if (!code) {
+                errEl.textContent = 'Masukkan kode promo terlebih dahulu.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            const found = availableCoupons.find(c => c.code === code && c.active !== false);
+            if (!found) {
+                errEl.textContent = 'Kode promo tidak ditemukan atau sedang tidak aktif.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            // Cek batas tanggal kedaluwarsa (expired date)
+            if (found.expiryDate) {
+                const todayStr = new Date().toISOString().slice(0, 10);
+                if (todayStr > found.expiryDate) {
+                    errEl.textContent = `Kupon sudah kedaluwarsa (${found.expiryDate}).`;
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+            }
+            // Cek batas kuota pemakaian
+            if (Number(found.quota || 0) > 0 && Number(found.usedCount || 0) >= Number(found.quota)) {
+                errEl.textContent = 'Maaf, kuota kupon ini sudah habis.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            // Cek hari tertentu
+            if (Array.isArray(found.validDays) && found.validDays.length > 0) {
+                const todayName = DAYS_MAP_JS[new Date().getDay()];
+                if (!found.validDays.includes(todayName)) {
+                    errEl.textContent = `Kupon hanya berlaku hari: ${found.validDays.join(', ')}.`;
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+            }
+            const subtotal = getCartSubtotal();
+            if (subtotal < Number(found.minSpend || 0)) {
+                errEl.textContent = `Minimal belanja ${formatRupiah(found.minSpend)} untuk kupon ini.`;
+                errEl.classList.remove('hidden');
+                return;
+            }
+            appliedCoupon = found;
+            errEl.classList.add('hidden');
+            updateCartUI();
+            showToast(`Kupon "${found.code}" berhasil digunakan!`);
+        }
+
+        function removeAppliedCoupon() {
+            appliedCoupon = null;
+            const input = document.getElementById('checkout-coupon-input');
+            if (input) input.value = '';
+            document.getElementById('coupon-error-msg')?.classList.add('hidden');
+            updateCartUI();
+        }
+
         function updateCartUI() {
             const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
-            const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            const subtotal = getCartSubtotal();
+            if (appliedCoupon && subtotal < Number(appliedCoupon.minSpend || 0)) {
+                appliedCoupon = null;
+            }
+            const discount = calculateCouponDiscount(subtotal);
+            const totalPrice = Math.max(0, subtotal - discount);
 
             document.getElementById('header-cart-badge').textContent = totalQty;
             document.getElementById('drawer-total-price').textContent = formatRupiah(totalPrice);
+
+            const discRow = document.getElementById('drawer-discount-row');
+            const discAmt = document.getElementById('drawer-discount-amount');
+            const infoBox = document.getElementById('applied-coupon-info');
+            const infoLbl = document.getElementById('applied-coupon-label');
+            if (appliedCoupon && appliedCoupon.type === 'free_product') {
+                discRow?.classList.add('hidden');
+                infoBox?.classList.remove('hidden');
+                if (infoLbl) {
+                    infoLbl.innerHTML = `<i class="fa-solid fa-gift mr-1"></i> ${appliedCoupon.code} (Gratis: ${appliedCoupon.freeProduct})`;
+                }
+            } else if (appliedCoupon && discount > 0) {
+                discRow?.classList.remove('hidden');
+                if (discAmt) discAmt.textContent = `- ${formatRupiah(discount)}`;
+                infoBox?.classList.remove('hidden');
+                if (infoLbl) {
+                    const labelVal = appliedCoupon.type === 'percent'
+                        ? `${appliedCoupon.value}%${Number(appliedCoupon.maxDiscount || 0) > 0 ? ` maks. ${formatRupiah(appliedCoupon.maxDiscount)}` : ''}`
+                        : formatRupiah(appliedCoupon.value);
+                    infoLbl.innerHTML = `<i class="fa-solid fa-ticket mr-1"></i> ${appliedCoupon.code} (Hemat ${labelVal})`;
+                }
+            } else {
+                discRow?.classList.add('hidden');
+                infoBox?.classList.add('hidden');
+            }
 
             const floatingBar = document.getElementById('floating-cart-bar');
             if (totalQty > 0) {
@@ -1374,9 +1502,30 @@
                 : (maxPrepMins > 0 ? `Secepatnya (± ${earliestHHMM})` : 'Secepatnya (Segera Diproses)');
 
             const paymentMethod = document.getElementById('checkout-payment').value;
-            const totalAmount = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            const subtotalAmount = getCartSubtotal();
+            const discountAmount = calculateCouponDiscount(subtotalAmount);
+            const totalAmount = Math.max(0, subtotalAmount - discountAmount);
+            const couponCode = appliedCoupon ? appliedCoupon.code : '';
+            const freeProductBonus = (appliedCoupon && appliedCoupon.type === 'free_product') ? (appliedCoupon.freeProduct || '') : '';
 
-            // Save order to localStorage so Admin Panel sees it in "Pesanan Masuk" & "Riwayat Pesanan"
+            // Tambah jumlah pemakaian kupon jika digunakan
+            if (couponCode) {
+                const cIdx = availableCoupons.findIndex(c => c.code === couponCode);
+                if (cIdx !== -1) {
+                    availableCoupons[cIdx].usedCount = Number(availableCoupons[cIdx].usedCount || 0) + 1;
+                    localStorage.setItem(STORAGE_KEYS.COUPONS, JSON.stringify(availableCoupons));
+                }
+            }
+
+            // Simpan riwayat pesanan ke localStorage agar tampil di Admin Panel
+            let existingOrders = [];
+            try {
+                const parsedOrders = JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS) || '[]');
+                existingOrders = Array.isArray(parsedOrders) ? parsedOrders : [];
+            } catch (err) {
+                existingOrders = [];
+            }
+
             const newOrderRecord = {
                 id: 'ORD_' + Date.now(),
                 status: 'incoming',
@@ -1388,24 +1537,23 @@
                 schedule: scheduleText,
                 paymentMethod,
                 total: totalAmount,
+                subtotal: subtotalAmount,
+                couponCode,
+                discount: discountAmount,
+                freeProduct: freeProductBonus,
                 createdAt: new Date().toLocaleString('id-ID', {
-                    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+                    day: '2-digit', month: 'short', year: 'numeric',
+                    hour: '2-digit', minute: '2-digit'
                 }),
-                items: cart.map(c => ({
-                    name: c.name,
-                    qty: c.qty,
-                    variant: c.variant,
-                    note: c.note,
-                    subtotal: c.price * c.qty
+                items: cart.map(item => ({
+                    name: item.name,
+                    qty: item.qty,
+                    variant: item.variant || '',
+                    note: item.note || '',
+                    subtotal: item.price * item.qty
                 }))
             };
 
-            let existingOrders = [];
-            try {
-                existingOrders = JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS) || '[]');
-            } catch (err) {
-                existingOrders = [];
-            }
             existingOrders.unshift(newOrderRecord);
             localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(existingOrders));
 
@@ -1450,14 +1598,23 @@
             });
 
             lines.push(``);
+            if (freeProductBonus) {
+                lines.push(`*Bonus Promo (${couponCode}):* GRATIS ${freeProductBonus}`);
+            } else if (couponCode && discountAmount > 0) {
+                lines.push(`*Subtotal:* ${formatRupiah(subtotalAmount)}`);
+                lines.push(`*Kode Promo (${couponCode}):* -${formatRupiah(discountAmount)}`);
+            }
             lines.push(`*Total Pembayaran: ${formatRupiah(totalAmount)}*`);
             lines.push(`Terima kasih!`);
 
             const waNumber = (storeConfig.waNumber || '6285942196000').replace(/[^0-9]/g, '');
             const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
 
-            // Clear cart after checkout
+            // Clear cart & coupon after checkout
             cart = [];
+            appliedCoupon = null;
+            const cpnInput = document.getElementById('checkout-coupon-input');
+            if (cpnInput) cpnInput.value = '';
             saveCart();
             updateCartUI();
             closeCartDrawer();
@@ -1501,7 +1658,7 @@
         }
 
         window.addEventListener('storage', (e) => {
-            if ([STORAGE_KEYS.MENU, STORAGE_KEYS.CATEGORIES, STORAGE_KEYS.CONFIG].includes(e.key)) {
+            if ([STORAGE_KEYS.MENU, STORAGE_KEYS.CATEGORIES, STORAGE_KEYS.CONFIG, STORAGE_KEYS.COUPONS].includes(e.key)) {
                 refreshAllCustomerViews();
             }
         });
