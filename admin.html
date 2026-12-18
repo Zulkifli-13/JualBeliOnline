@@ -551,7 +551,7 @@
                                 class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all">
                                 Simpan URL Cloud
                             </button>
-                            <button type="button" onclick="syncOrdersFromCloud(true)"
+                            <button type="button" onclick="syncAllFromCloud(true)"
                                 class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all">
                                 <i class="fa-solid fa-rotate"></i> Tarik dari Sheets
                             </button>
@@ -1105,7 +1105,7 @@
             document.getElementById('admin-dashboard')?.classList.remove('hidden');
             refreshAllAdminViews();
             updateCloudSyncBadge();
-            syncOrdersFromCloud(false);
+            syncAllFromCloud(false);
             if (cloudPollTimer) clearInterval(cloudPollTimer);
             cloudPollTimer = setInterval(() => syncOrdersFromCloud(false), 30000);
         }
@@ -2288,7 +2288,59 @@
             localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
             updateCloudSyncBadge();
             showAdminToast(url ? 'URL Google Sheets disimpan!' : 'URL Google Sheets dikosongkan.');
-            if (url) syncOrdersFromCloud(true);
+            if (url) syncAllFromCloud(true);
+        }
+
+        async function syncStoreDataFromCloud(showToastMsg = false) {
+            const url = (storeConfig.sheetApiUrl || '').trim();
+            if (!url) return false;
+            try {
+                const sep = url.includes('?') ? '&' : '?';
+                const res = await fetch(`${url}${sep}action=getStoreData&_=${Date.now()}`, { method: 'GET', redirect: 'follow' });
+                const resData = JSON.parse(await res.text());
+                if (resData && resData.ok && resData.data) {
+                    const d = resData.data;
+                    let hasUpdates = false;
+                    if (Array.isArray(d.menuItems) && d.menuItems.length > 0) {
+                        menuItems = d.menuItems.map(normalizeAdminMenuItem);
+                        localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
+                        hasUpdates = true;
+                    }
+                    if (Array.isArray(d.categories) && d.categories.length > 0) {
+                        menuCategories = d.categories;
+                        localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(menuCategories));
+                        hasUpdates = true;
+                    }
+                    if (d.storeConfig && typeof d.storeConfig === 'object') {
+                        storeConfig = { ...storeConfig, ...d.storeConfig };
+                        localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(storeConfig));
+                        hasUpdates = true;
+                    }
+                    if (Array.isArray(d.coupons)) {
+                        coupons = d.coupons;
+                        localStorage.setItem(STORAGE_KEYS.COUPONS, JSON.stringify(coupons));
+                        hasUpdates = true;
+                    }
+                    if (hasUpdates) {
+                        refreshAllAdminViews();
+                        if (showToastMsg) showAdminToast('Data toko (Menu, Kategori, Banner, Kupon) diperbarui dari Cloud!');
+                    }
+                    return hasUpdates;
+                }
+            } catch (err) {
+                console.warn('Gagal tarik data toko dari Cloud:', err);
+            }
+            return false;
+        }
+
+        async function syncAllFromCloud(showToastMsg = false) {
+            const url = (storeConfig.sheetApiUrl || '').trim();
+            if (!url) {
+                if (showToastMsg) showAdminToast('Isi URL Google Sheets terlebih dahulu.', 'error');
+                return;
+            }
+            await syncStoreDataFromCloud(showToastMsg);
+            await syncOrdersFromCloud(showToastMsg);
         }
 
         async function syncOrdersFromCloud(showToastMsg = false) {
