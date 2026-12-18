@@ -406,6 +406,17 @@
                     </div>
 
                     <div class="space-y-2 pt-2 border-t border-slate-100">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-700">Zona & Tarif Ongkir (Delivery)</label>
+                            <button type="button" onclick="addDeliveryZoneRow()" class="text-xs font-bold text-orange-600 hover:underline">
+                                + Tambah Zona
+                            </button>
+                        </div>
+                        <div id="delivery-zones-container" class="space-y-2"></div>
+                        <p class="text-[10px] text-slate-400">Kosongkan jika ongkir ditentukan manual saat konfirmasi WhatsApp.</p>
+                    </div>
+
+                    <div class="space-y-2 pt-2 border-t border-slate-100">
                         <label class="block text-xs font-bold text-slate-700">Jadwal Operasional</label>
                         <div id="operating-hours-container" class="space-y-1.5"></div>
                     </div>
@@ -802,6 +813,10 @@
             branches: [
                 { id: 'br_1', name: 'Cabang Pusat', address: 'Jl. Merdeka No. 12, Pusat Kota' }
             ],
+            deliveryZones: [
+                { id: 'zone_1', name: 'Dalam Kota / Sekitar Toko', fee: 10000 },
+                { id: 'zone_2', name: 'Kecamatan Tetangga', fee: 15000 }
+            ],
             operatingHours: {
                 Senin: { isOpen: true, open: '09:00', close: '21:00' },
                 Selasa: { isOpen: true, open: '09:00', close: '21:00' },
@@ -1023,6 +1038,7 @@
                         ...DEFAULT_CONFIG,
                         ...parsed,
                         branches: Array.isArray(parsed.branches) && parsed.branches.length > 0 ? parsed.branches : [...DEFAULT_CONFIG.branches],
+                        deliveryZones: Array.isArray(parsed.deliveryZones) ? parsed.deliveryZones : [...DEFAULT_CONFIG.deliveryZones],
                         operatingHours: { ...DEFAULT_CONFIG.operatingHours, ...(parsed.operatingHours || {}) }
                     };
                 } catch (e) {
@@ -1620,6 +1636,7 @@
                             <p><i class="fa-solid fa-bag-shopping w-4 text-slate-400"></i> ${o.orderType || '-'}</p>
                             ${o.pickupBranch ? `<p><i class="fa-solid fa-store w-4 text-slate-400"></i> ${o.pickupBranch}</p>` : ''}
                             ${o.address ? `<p><i class="fa-solid fa-location-dot w-4 text-slate-400"></i> ${o.address}</p>` : ''}
+                            ${o.shippingZone ? `<p><i class="fa-solid fa-truck-fast w-4 text-slate-400"></i> ${o.shippingZone} (${Number(o.shippingFee || 0) > 0 ? formatRupiah(o.shippingFee) : 'Gratis'})</p>` : ''}
                             <p><i class="fa-regular fa-clock w-4 text-slate-400"></i> ${o.schedule || '-'}</p>
                             <p><i class="fa-solid fa-wallet w-4 text-slate-400"></i> ${o.paymentMethod || '-'}</p>
                         </div>
@@ -1959,6 +1976,7 @@
             setVal('setting-banner-desc', storeConfig.bannerDesc);
             setVal('setting-sheet-url', storeConfig.sheetApiUrl);
             renderBranchesForm();
+            renderDeliveryZonesForm();
             renderOperatingHoursForm();
             const badge = document.getElementById('cloud-sync-badge');
             if (badge) {
@@ -2006,6 +2024,43 @@
             renderBranchesForm();
         }
 
+        function renderDeliveryZonesForm() {
+            const container = document.getElementById('delivery-zones-container');
+            if (!container) return;
+            const list = Array.isArray(storeConfig.deliveryZones) ? storeConfig.deliveryZones : [];
+            if (list.length === 0) {
+                container.innerHTML = `<p class="text-[11px] text-slate-400 italic py-1">Belum ada zona ongkir. Klik "+ Tambah Zona" untuk mengatur tarif flat.</p>`;
+                return;
+            }
+            container.innerHTML = list.map((z, idx) => `
+                <div class="delivery-zone-row flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <input type="text" class="zone-name-input flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold outline-none"
+                        placeholder="Nama Wilayah / Kecamatan" value="${(z.name || '').replace(/"/g, '&quot;')}">
+                    <div class="relative w-28 shrink-0">
+                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">Rp</span>
+                        <input type="number" min="0" class="zone-fee-input w-full pl-7 pr-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold outline-none"
+                            placeholder="10000" value="${Number(z.fee || 0)}">
+                    </div>
+                    <button type="button" onclick="removeDeliveryZoneRow(${idx})" title="Hapus Zona"
+                        class="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function addDeliveryZoneRow() {
+            if (!Array.isArray(storeConfig.deliveryZones)) storeConfig.deliveryZones = [];
+            storeConfig.deliveryZones.push({ id: 'zone_' + Date.now(), name: '', fee: 0 });
+            renderDeliveryZonesForm();
+        }
+
+        function removeDeliveryZoneRow(idx) {
+            if (!Array.isArray(storeConfig.deliveryZones)) return;
+            storeConfig.deliveryZones.splice(idx, 1);
+            renderDeliveryZonesForm();
+        }
+
         function renderOperatingHoursForm() {
             const container = document.getElementById('operating-hours-container');
             if (!container) return;
@@ -2045,6 +2100,17 @@
                 }
             });
             storeConfig.branches = branches.length > 0 ? branches : [{ id: 'br_1', name: 'Cabang Pusat', address: '' }];
+
+            const zoneRows = document.querySelectorAll('.delivery-zone-row');
+            const deliveryZones = [];
+            zoneRows.forEach((row, i) => {
+                const name = row.querySelector('.zone-name-input')?.value.trim() || '';
+                const fee = Number(row.querySelector('.zone-fee-input')?.value || 0);
+                if (name) {
+                    deliveryZones.push({ id: 'zone_' + (i + 1), name, fee: isNaN(fee) ? 0 : Math.max(0, fee) });
+                }
+            });
+            storeConfig.deliveryZones = deliveryZones;
 
             const opHours = {};
             document.querySelectorAll('.op-hour-row').forEach(row => {
