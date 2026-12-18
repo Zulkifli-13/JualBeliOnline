@@ -7,7 +7,7 @@ Jalankan setiap selesai melakukan perubahan.
 3. Push
 & "C:\Program Files\Git\cmd\git.exe" push origin main
 
-New
+New.
 git add .
 git commit -m "Add fitur filter riwayat pesanan"
 git push origin main
