@@ -1,146 +1,86 @@
-/**
- * Google Apps Script - Bridge Google Sheets (Dapur Nusantara)
- * Mendukung:
- * - Sheet "Pesanan" (operasional aktif di Admin)
- * - Sheet "Laporan" (arsip permanen untuk laporan penjualan)
- * - Kolom lengkap: Kupon Promo, Diskon, Zona Ongkir, Ongkir, & Alasan Pembatalan
- */
+// =====================================================================
+// GOOGLE APPS SCRIPT - BRIDGE DAPUR NUSANTARA
+// Sheet: Pesanan (Semua), Reguler, PO, Laporan (Arsip), Pengaturan
+// =====================================================================
 
-const SHEET_PESANAN = 'Pesanan';
-const SHEET_LAPORAN = 'Laporan';
-const SHEET_PENGATURAN = 'Pengaturan';
-const CHUNK_SIZE = 40000; // Aman di bawah batas 50.000 karakter per sel Google Sheets
+const SHEET_NAMES = {
+  ALL: 'Pesanan',
+  REGULER: 'Reguler',
+  PO: 'PO',
+  LAPORAN: 'Laporan',
+  SETTINGS: 'Pengaturan'
+};
 
-const HEADERS = [
-  'ID Pesanan',        // 1
-  'Status',            // 2
-  'Tipe Pesanan',      // 3
-  'Nama Pemesan',      // 4
-  'No. WA',            // 5
-  'Alamat',            // 6
-  'Cabang Pickup',     // 7
-  'Jadwal',            // 8
-  'Metode Pembayaran', // 9
-  'Total',             // 10
-  'Waktu Pesan',       // 11
-  'Alasan Pembatalan', // 12
-  'Items JSON',        // 13
-  'Kode Kupon',        // 14
-  'Diskon',            // 15
-  'Zona Ongkir',       // 16
-  'Ongkir',            // 17
-  'Subtotal',          // 18
-  'Gratis Produk'      // 19
+// 21 Kolom standar untuk sheet Pesanan, Reguler, dan Laporan
+const MAIN_HEADERS = [
+  'ID Pesanan', 'Status', 'Tipe Pesanan', 'Nama Pemesan', 'No. WA',
+  'Alamat', 'Cabang Pickup', 'Tanggal Jadwal', 'Waktu Jadwal',
+  'Jenis Pesanan (PO)', 'Metode Pembayaran', 'Total', 'Waktu Pesan',
+  'Alasan Pembatalan', 'Items JSON', 'Kode Kupon', 'Diskon',
+  'Zona Ongkir', 'Ongkir', 'Subtotal', 'Gratis Produk'
 ];
 
-function getOrCreateSheet(name) {
+// Kolom khusus sheet PO (lebih ringkas & fokus ke produksi/pengiriman)
+const PO_HEADERS = [
+  'ID Pesanan', 'Status', 'Tanggal Jadwal', 'Waktu Jadwal',
+  'Nama Pemesan', 'No. WA', 'Tipe Pesanan', 'Alamat / Cabang',
+  'Ringkasan Item', 'Total', 'Metode Pembayaran', 'Waktu Pesan',
+  'Alasan Pembatalan', 'Items JSON'
+];
+
+function getOrCreateSheet(sheetName, headers) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName(name);
+  let sheet = ss.getSheetByName(sheetName);
   if (!sheet) {
-    sheet = ss.insertSheet(name);
+    sheet = ss.insertSheet(sheetName);
   }
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(HEADERS);
-  } else if (sheet.getLastColumn() < HEADERS.length) {
-    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+  if (sheet.getLastRow() === 0 && headers && headers.length > 0) {
+    sheet.appendRow(headers);
   }
   return sheet;
 }
 
-function getOrCreateSettingsSheet() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName(SHEET_PENGATURAN);
-  if (!sheet) {
-    sheet = ss.insertSheet(SHEET_PENGATURAN);
+function splitSchedule(scheduleStr) {
+  const raw = String(scheduleStr || '').trim();
+  if (!raw) return { tanggal: '', waktu: '' };
+  const idx = raw.indexOf(',');
+  if (idx !== -1) {
+    const secondPart = raw.slice(idx + 1).trim();
+    const secondIdx = secondPart.indexOf(',');
+    if (secondIdx !== -1) {
+      return {
+        tanggal: raw.slice(0, idx + 1 + secondIdx).trim(),
+        waktu: secondPart.slice(secondIdx + 1).trim()
+      };
+    }
+    return {
+      tanggal: raw.slice(0, idx).trim(),
+      waktu: secondPart
+    };
   }
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(['Key', 'ChunkIndex', 'Value', 'UpdatedAt']);
-  }
-  return sheet;
+  return { tanggal: '', waktu: raw };
 }
 
-function setStoreSetting(key, valueObj) {
-  const sheet = getOrCreateSettingsSheet();
-  const str = JSON.stringify(valueObj);
-  const nowStr = new Date().toISOString();
-
-  // Hapus baris lama dengan key yang sama
-  const lastRow = sheet.getLastRow();
-  if (lastRow > 1) {
-    const keys = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-    for (let i = keys.length - 1; i >= 0; i--) {
-      if (String(keys[i][0]) === String(key)) {
-        sheet.deleteRow(i + 2);
-      }
-    }
-  }
-
-  // Pecah jadi beberapa chunk jika teks panjang (misal ada gambar Base64)
-  const totalChunks = Math.max(1, Math.ceil(str.length / CHUNK_SIZE));
-  const rows = [];
-  for (let c = 0; c < totalChunks; c++) {
-    rows.push([String(key), c, str.slice(c * CHUNK_SIZE, (c + 1) * CHUNK_SIZE), nowStr]);
-  }
-  sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 4).setValues(rows);
-}
-
-function getAllStoreData() {
-  const sheet = getOrCreateSettingsSheet();
-  const lastRow = sheet.getLastRow();
-  const map = {};
-  if (lastRow > 1) {
-    const values = sheet.getRange(2, 1, lastRow - 1, 3).getValues();
-    values.forEach(row => {
-      const k = String(row[0] || '');
-      const idx = Number(row[1] || 0);
-      const val = String(row[2] || '');
-      if (!k) return;
-      if (!map[k]) map[k] = [];
-      map[k][idx] = val;
-    });
-  }
-  const result = {};
-  Object.keys(map).forEach(k => {
-    try {
-      result[k] = JSON.parse(map[k].join(''));
-    } catch (err) {
-      result[k] = null;
-    }
+function isOrderPOFlag(order) {
+  if (!order || !Array.isArray(order.items)) return false;
+  return order.items.some(function(it) {
+    return Boolean(it.isPO || String(it.name || '').indexOf('[PO]') !== -1);
   });
-  return result;
 }
 
-function rowToOrder(row) {
-  let items = [];
-  try {
-    items = row[12] ? JSON.parse(String(row[12])) : [];
-  } catch (err) {
-    items = [];
-  }
-  return {
-    id: String(row[0] || ''),
-    status: String(row[1] || 'incoming'),
-    orderType: String(row[2] || ''),
-    customerName: String(row[3] || ''),
-    customerPhone: String(row[4] || ''),
-    address: String(row[5] || ''),
-    pickupBranch: String(row[6] || ''),
-    schedule: String(row[7] || ''),
-    paymentMethod: String(row[8] || ''),
-    total: Number(row[9] || 0),
-    createdAt: String(row[10] || ''),
-    cancelReason: String(row[11] || ''),
-    items: Array.isArray(items) ? items : [],
-    couponCode: String(row[13] || ''),
-    discount: Number(row[14] || 0),
-    shippingZone: String(row[15] || ''),
-    shippingFee: Number(row[16] || 0),
-    subtotal: Number(row[17] || 0),
-    freeProduct: String(row[18] || '')
-  };
+function formatItemsSummary(items) {
+  if (!Array.isArray(items)) return '';
+  return items.map(function(it) {
+    const tag = it.isPO ? '[PO] ' : '';
+    const variant = it.variant ? ' (' + it.variant + ')' : '';
+    const note = it.note ? ' "' + it.note + '"' : '';
+    return tag + (it.qty || 1) + 'x ' + (it.name || '') + variant + note;
+  }).join('; ');
 }
 
-function orderToRow(order) {
+function orderToMainRow(order) {
+  const sch = splitSchedule(order.schedule);
+  const isPO = isOrderPOFlag(order);
   return [
     String(order.id || ''),
     String(order.status || 'incoming'),
@@ -149,7 +89,9 @@ function orderToRow(order) {
     String(order.customerPhone || ''),
     String(order.address || ''),
     String(order.pickupBranch || ''),
-    String(order.schedule || ''),
+    sch.tanggal,
+    sch.waktu,
+    isPO ? 'PO' : 'Reguler',
     String(order.paymentMethod || ''),
     Number(order.total || 0),
     String(order.createdAt || ''),
@@ -164,138 +106,277 @@ function orderToRow(order) {
   ];
 }
 
-function upsertOrder(sheet, order) {
-  const id = String(order.id || '');
-  const rowData = orderToRow(order);
-  const lastRow = sheet.getLastRow();
-  if (lastRow > 1 && id) {
-    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-    for (let i = 0; i < ids.length; i++) {
-      if (String(ids[i][0]) === id) {
-        sheet.getRange(i + 2, 1, 1, HEADERS.length).setValues([rowData]);
-        return;
-      }
-    }
-  }
-  sheet.appendRow(rowData);
+function orderToPoRow(order) {
+  const sch = splitSchedule(order.schedule);
+  const lokasi = order.pickupBranch ? ('Pickup: ' + order.pickupBranch) : String(order.address || '');
+  return [
+    String(order.id || ''),
+    String(order.status || 'incoming'),
+    sch.tanggal,
+    sch.waktu,
+    String(order.customerName || ''),
+    String(order.customerPhone || ''),
+    String(order.orderType || ''),
+    lokasi,
+    formatItemsSummary(order.items),
+    Number(order.total || 0),
+    String(order.paymentMethod || ''),
+    String(order.createdAt || ''),
+    String(order.cancelReason || ''),
+    JSON.stringify(Array.isArray(order.items) ? order.items : [])
+  ];
 }
 
-function updateOrderStatusInSheet(sheet, id, status, cancelReason) {
-  const lastRow = sheet.getLastRow();
-  if (lastRow <= 1) return;
-  const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-  for (let i = 0; i < ids.length; i++) {
-    if (String(ids[i][0]) === String(id)) {
-      sheet.getRange(i + 2, 2).setValue(String(status || 'incoming'));
-      if (cancelReason !== undefined) {
-        sheet.getRange(i + 2, 12).setValue(String(cancelReason || ''));
-      }
-      return;
-    }
+function rowToOrder(row) {
+  let items = [];
+  try {
+    items = JSON.parse(row[14] || '[]');
+  } catch (e) {
+    items = [];
   }
+  const tgl = String(row[7] || '').trim();
+  const wkt = String(row[8] || '').trim();
+  const schedule = (tgl && wkt) ? (tgl + ', ' + wkt) : (tgl || wkt);
+  return {
+    id: String(row[0] || ''),
+    status: String(row[1] || 'incoming'),
+    orderType: String(row[2] || ''),
+    customerName: String(row[3] || ''),
+    customerPhone: String(row[4] || ''),
+    address: String(row[5] || ''),
+    pickupBranch: String(row[6] || ''),
+    schedule: schedule,
+    isPO: String(row[9] || '').toUpperCase() === 'PO',
+    paymentMethod: String(row[10] || ''),
+    total: Number(row[11] || 0),
+    createdAt: String(row[12] || ''),
+    cancelReason: String(row[13] || ''),
+    items: Array.isArray(items) ? items : [],
+    couponCode: String(row[15] || ''),
+    discount: Number(row[16] || 0),
+    shippingZone: String(row[17] || ''),
+    shippingFee: Number(row[18] || 0),
+    subtotal: Number(row[19] || 0),
+    freeProduct: String(row[20] || '')
+  };
 }
 
-function deleteOrderInSheet(sheet, id) {
-  const lastRow = sheet.getLastRow();
-  if (lastRow <= 1) return;
-  const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-  for (let i = ids.length - 1; i >= 0; i--) {
-    if (String(ids[i][0]) === String(id)) {
-      sheet.deleteRow(i + 2);
-    }
-  }
-}
-
-function buildOutput(payload, callback) {
-  const json = JSON.stringify(payload);
+function createJsonResponse(obj, callback) {
+  const json = JSON.stringify(obj);
   if (callback) {
-    return ContentService
-      .createTextOutput(callback + '(' + json + ');')
+    return ContentService.createTextOutput(callback + '(' + json + ')')
       .setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
-  return ContentService
-    .createTextOutput(json)
+  return ContentService.createTextOutput(json)
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+// =====================================================================
+// GET: Ambil Pesanan, Laporan, atau Data Toko (Pengaturan)
+// =====================================================================
 function doGet(e) {
   const params = (e && e.parameter) ? e.parameter : {};
+  const action = String(params.action || '').trim();
   const callback = params.callback || '';
-  const action = String(params.action || '');
 
   if (action === 'getStoreData') {
-    try {
-      const storeData = getAllStoreData();
-      return buildOutput({ ok: true, action: 'getStoreData', data: storeData }, callback);
-    } catch (err) {
-      return buildOutput({ ok: false, error: String(err) }, callback);
+    const sheet = getOrCreateSheet(SHEET_NAMES.SETTINGS, ['Key', 'ValueJSON', 'UpdatedAt']);
+    const data = sheet.getDataRange().getValues();
+    const result = {};
+    for (let i = 1; i < data.length; i++) {
+      const k = String(data[i][0] || '').trim();
+      if (!k) continue;
+      try {
+        result[k] = JSON.parse(data[i][1] || 'null');
+      } catch (err) {
+        result[k] = null;
+      }
     }
+    return createJsonResponse({ ok: true, data: result }, callback);
   }
 
   const targetSheetName = String(params.sheet || '').toLowerCase() === 'laporan'
-    ? SHEET_LAPORAN
-    : SHEET_PESANAN;
+    ? SHEET_NAMES.LAPORAN
+    : SHEET_NAMES.ALL;
+  const sheet = getOrCreateSheet(targetSheetName, MAIN_HEADERS);
+  const rows = sheet.getDataRange().getValues();
+  const orders = [];
+  for (let i = rows.length - 1; i >= 1; i--) {
+    if (!rows[i][0]) continue;
+    orders.push(rowToOrder(rows[i]));
+  }
+  return createJsonResponse({ ok: true, orders: orders }, callback);
+}
 
+// =====================================================================
+// POST: Tambah Pesanan, Update Status, Hapus, & Simpan Pengaturan
+// =====================================================================
+function doPost(e) {
   try {
-    const sheet = getOrCreateSheet(targetSheetName);
-    const lastRow = sheet.getLastRow();
-    const orders = [];
+    const body = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : '{}');
+    const action = String(body.action || '').trim();
 
-    if (lastRow > 1) {
-      const values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
-      for (let i = 0; i < values.length; i++) {
-        if (values[i][0]) {
-          orders.push(rowToOrder(values[i]));
+    if (action === 'addOrder' && body.order) {
+      const order = body.order;
+      const orderId = String(order.id || '');
+      const isPO = isOrderPOFlag(order);
+      const mainRow = orderToMainRow(order);
+
+      // 1. Masuk ke sheet Pesanan (semua)
+      const allSheet = getOrCreateSheet(SHEET_NAMES.ALL, MAIN_HEADERS);
+      if (!rowExistsById(allSheet, orderId)) {
+        allSheet.appendRow(mainRow);
+      }
+
+      // 2. Masuk ke sheet Laporan (arsip permanen)
+      const lapSheet = getOrCreateSheet(SHEET_NAMES.LAPORAN, MAIN_HEADERS);
+      if (!rowExistsById(lapSheet, orderId)) {
+        lapSheet.appendRow(mainRow);
+      }
+
+      // 3. Pisah otomatis ke sheet PO atau Reguler
+      if (isPO) {
+        const poSheet = getOrCreateSheet(SHEET_NAMES.PO, PO_HEADERS);
+        if (!rowExistsById(poSheet, orderId)) {
+          poSheet.appendRow(orderToPoRow(order));
+        }
+        decrementPoQuotas(order);
+      } else {
+        const regSheet = getOrCreateSheet(SHEET_NAMES.REGULER, MAIN_HEADERS);
+        if (!rowExistsById(regSheet, orderId)) {
+          regSheet.appendRow(mainRow);
         }
       }
+
+      return createJsonResponse({ ok: true, id: orderId, isPO: isPO });
     }
 
-    return buildOutput({ ok: true, sheet: targetSheetName, orders: orders }, callback);
+    if (action === 'updateStatus' && body.id) {
+      const id = String(body.id);
+      const status = String(body.status || '');
+      const reason = String(body.cancelReason || '');
+      updateOrderStatusInSheet(SHEET_NAMES.ALL, MAIN_HEADERS, id, status, reason, 2, 14);
+      updateOrderStatusInSheet(SHEET_NAMES.LAPORAN, MAIN_HEADERS, id, status, reason, 2, 14);
+      updateOrderStatusInSheet(SHEET_NAMES.REGULER, MAIN_HEADERS, id, status, reason, 2, 14);
+      updateOrderStatusInSheet(SHEET_NAMES.PO, PO_HEADERS, id, status, reason, 2, 13);
+      return createJsonResponse({ ok: true, id: id, status: status });
+    }
+
+    if (action === 'deleteOrder' && body.id) {
+      const id = String(body.id);
+      deleteRowById(SHEET_NAMES.ALL, id);
+      deleteRowById(SHEET_NAMES.REGULER, id);
+      deleteRowById(SHEET_NAMES.PO, id);
+      // Sheet Laporan sengaja tidak dihapus agar arsip tetap aman
+      return createJsonResponse({ ok: true, id: id });
+    }
+
+    if (action === 'saveStoreData') {
+      const sheet = getOrCreateSheet(SHEET_NAMES.SETTINGS, ['Key', 'ValueJSON', 'UpdatedAt']);
+      if (body.payload && typeof body.payload === 'object') {
+        Object.keys(body.payload).forEach(function(k) {
+          upsertSettingRow(sheet, k, body.payload[k]);
+        });
+      } else if (body.key) {
+        upsertSettingRow(sheet, String(body.key), body.value);
+      }
+      return createJsonResponse({ ok: true });
+    }
+
+    return createJsonResponse({ ok: false, error: 'Action tidak dikenal: ' + action });
   } catch (err) {
-    return buildOutput({ ok: false, error: String(err) }, callback);
+    return createJsonResponse({ ok: false, error: String(err) });
   }
 }
 
-function doPost(e) {
-  try {
-    const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
-    const data = JSON.parse(rawBody);
-    const action = String(data.action || '');
+function rowExistsById(sheet, id) {
+  if (!id || sheet.getLastRow() < 2) return false;
+  const ids = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) === id) return true;
+  }
+  return false;
+}
 
-    if (action === 'saveStoreData') {
-      if (data.key && data.value !== undefined) {
-        setStoreSetting(data.key, data.value);
-      } else if (data.payload && typeof data.payload === 'object') {
-        Object.keys(data.payload).forEach(k => {
-          setStoreSetting(k, data.payload[k]);
-        });
+function updateOrderStatusInSheet(sheetName, headers, id, status, cancelReason, statusCol, reasonCol) {
+  const sheet = getOrCreateSheet(sheetName, headers);
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === id) {
+      sheet.getRange(i + 1, statusCol).setValue(status);
+      if (cancelReason) {
+        sheet.getRange(i + 1, reasonCol).setValue(cancelReason);
       }
-      return buildOutput({ ok: true, action: 'saveStoreData' });
+      break;
     }
+  }
+}
 
-    const pesananSheet = getOrCreateSheet(SHEET_PESANAN);
-    const laporanSheet = getOrCreateSheet(SHEET_LAPORAN);
-
-    if (action === 'addOrder' && data.order) {
-      upsertOrder(pesananSheet, data.order);
-      upsertOrder(laporanSheet, data.order);
-      return buildOutput({ ok: true, action: 'addOrder', id: data.order.id });
+function deleteRowById(sheetName, id) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(sheetName);
+  if (!sheet || sheet.getLastRow() < 2) return;
+  const rows = sheet.getDataRange().getValues();
+  for (let i = rows.length - 1; i >= 1; i--) {
+    if (String(rows[i][0]) === id) {
+      sheet.deleteRow(i + 1);
+      break;
     }
+  }
+}
 
-    if (action === 'updateStatus' && data.id) {
-      updateOrderStatusInSheet(pesananSheet, data.id, data.status, data.cancelReason);
-      updateOrderStatusInSheet(laporanSheet, data.id, data.status, data.cancelReason);
-      return buildOutput({ ok: true, action: 'updateStatus', id: data.id });
+function upsertSettingRow(sheet, key, value) {
+  const jsonVal = JSON.stringify(value);
+  const nowStr = new Date().toISOString();
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === key) {
+      sheet.getRange(i + 1, 2).setValue(jsonVal);
+      sheet.getRange(i + 1, 3).setValue(nowStr);
+      return;
     }
+  }
+  sheet.appendRow([key, jsonVal, nowStr]);
+}
 
-    if (action === 'deleteOrder' && data.id) {
-      // Hanya hapus dari sheet Pesanan; arsip di sheet Laporan tetap aman
-      deleteOrderInSheet(pesananSheet, data.id);
-      return buildOutput({ ok: true, action: 'deleteOrder', id: data.id });
+function decrementPoQuotas(order) {
+  if (!order || !Array.isArray(order.items)) return;
+  const sheet = getOrCreateSheet(SHEET_NAMES.SETTINGS, ['Key', 'ValueJSON', 'UpdatedAt']);
+  const rows = sheet.getDataRange().getValues();
+  let menuRowIdx = -1;
+  let menuItems = null;
+
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === 'menuItems') {
+      menuRowIdx = i;
+      try {
+        menuItems = JSON.parse(rows[i][1] || '[]');
+      } catch (e) {
+        menuItems = null;
+      }
+      break;
     }
+  }
+  if (!Array.isArray(menuItems) || menuRowIdx === -1) return;
 
-    return buildOutput({ ok: false, error: 'Action tidak dikenal: ' + action });
-  } catch (err) {
-    return buildOutput({ ok: false, error: String(err) });
+  let changed = false;
+  order.items.forEach(function(it) {
+    const qty = Number(it.qty || 1);
+    const matched = menuItems.find(function(m) {
+      return (it.menuId && String(m.id) === String(it.menuId)) ||
+             String(m.name || '').toLowerCase() === String(it.name || '').replace(/^\[PO\]\s*/i, '').trim().toLowerCase();
+    });
+    if (matched && matched.isPO && Number(matched.poQuota || 0) > 0) {
+      matched.poQuota = Math.max(0, Number(matched.poQuota) - qty);
+      if (matched.poQuota === 0) {
+        matched.available = false;
+      }
+      changed = true;
+    }
+  });
+
+  if (changed) {
+    sheet.getRange(menuRowIdx + 1, 2).setValue(JSON.stringify(menuItems));
+    sheet.getRange(menuRowIdx + 1, 3).setValue(new Date().toISOString());
   }
 }
