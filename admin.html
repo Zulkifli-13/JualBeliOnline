@@ -187,6 +187,11 @@
                     <i class="fa-solid fa-bell mr-1.5"></i> Pesanan Masuk
                     <span id="badge-incoming-count" class="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-extrabold">0</span>
                 </button>
+                <button type="button" id="tab-btn-po" onclick="switchAdminTab('po')"
+                    class="px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
+                    <i class="fa-solid fa-calendar-check mr-1.5 text-indigo-600"></i> Pre Order
+                    <span id="badge-po-count" class="ml-1.5 px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-extrabold">0</span>
+                </button>
                 <button type="button" id="tab-btn-completed" onclick="switchAdminTab('completed')"
                     class="px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
                     <i class="fa-solid fa-circle-check mr-1.5"></i> Selesai
@@ -208,7 +213,7 @@
                 </button>
                 <button type="button" id="tab-btn-settings" onclick="switchAdminTab('settings')"
                     class="px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
-                    <i class="fa-solid fa-gear mr-1.5"></i> Pengaturan Toko
+                    <i class="fa-solid fa-gear mr-1.5"></i> Pengaturan
                 </button>
             </div>
 
@@ -275,6 +280,17 @@
                     </div>
                 </div>
                 <div id="admin-incoming-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </section>
+
+            <!-- TAB 2B: PESANAN PO -->
+            <section id="tab-panel-po" class="hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="font-display font-bold text-base text-slate-900">Pesanan Pre-Order (PO)</h2>
+                        <p class="text-xs text-slate-500">Daftar seluruh pesanan yang mengandung menu Pre-Order (PO).</p>
+                    </div>
+                </div>
+                <div id="admin-po-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
             </section>
 
             <!-- TAB 3: PESANAN SELESAI -->
@@ -649,6 +665,32 @@
                     </select>
                 </div>
 
+                <!-- Mode Pre-Order (PO) & Kuota -->
+                <div class="p-3.5 rounded-2xl border border-indigo-200 bg-indigo-50/40 space-y-2.5">
+                    <label class="flex items-center justify-between gap-2 cursor-pointer">
+                        <div>
+                            <span class="block text-xs font-bold text-slate-800">🗓️ Mode Pre-Order (PO)</span>
+                            <span class="block text-[10px] text-slate-500">Aktifkan jika menu ini diproduksi terbatas / sistem PO.</span>
+                        </div>
+                        <div class="relative inline-flex items-center shrink-0">
+                            <input type="checkbox" id="menu-is-po-input" onchange="toggleMenuPoFields()" class="sr-only peer">
+                            <div class="w-10 h-5 bg-slate-300 rounded-full peer peer-checked:bg-indigo-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+                        </div>
+                    </label>
+                    <div id="menu-po-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Sisa / Kuota PO <span class="text-slate-400 font-normal">(0 = ∞)</span></label>
+                            <input type="number" id="menu-po-quota-input" min="0" value="0" placeholder="Misal: 20"
+                                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-indigo-500 text-xs outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">Info Jadwal PO</label>
+                            <input type="text" id="menu-po-note-input" placeholder="Misal: Ready Minggu, 20 Des"
+                                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-indigo-500 text-xs outline-none">
+                        </div>
+                    </div>
+                </div>
+
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Foto Menu (URL atau Upload)</label>
                     <div class="flex items-center gap-2">
@@ -946,7 +988,10 @@
                 available: raw.available !== undefined ? Boolean(raw.available) : (raw.isAvailable !== undefined ? Boolean(raw.isAvailable) : true),
                 prepTime: Number(raw.prepTime || 0),
                 prepUnit: raw.prepUnit || 'minutes',
-                badge: String(raw.badge || '')
+                badge: String(raw.badge || ''),
+                isPO: Boolean(raw.isPO),
+                poQuota: Number(raw.poQuota || 0),
+                poNote: String(raw.poNote || '')
             };
         }
 
@@ -1122,7 +1167,7 @@
         }
 
         function switchAdminTab(tabName) {
-            const tabs = ['menu', 'incoming', 'completed', 'cancelled', 'orders', 'coupons', 'settings'];
+            const tabs = ['menu', 'incoming', 'po', 'completed', 'cancelled', 'orders', 'coupons', 'settings'];
             tabs.forEach(t => {
                 const btn = document.getElementById(`tab-btn-${t}`);
                 const panel = document.getElementById(`tab-panel-${t}`);
@@ -1134,7 +1179,7 @@
                     if (btn) btn.className = 'px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-white text-slate-600 border border-slate-200 hover:bg-slate-100';
                 }
             });
-            if (tabName === 'incoming' || tabName === 'completed' || tabName === 'cancelled' || tabName === 'orders') {
+            if (tabName === 'incoming' || tabName === 'po' || tabName === 'completed' || tabName === 'cancelled' || tabName === 'orders') {
                 renderAdminOrders();
             } else if (tabName === 'coupons') {
                 renderCoupons();
@@ -1142,13 +1187,23 @@
                 populateSettingsForm();
             }
         }
+        function isOrderPO(order) {
+            if (!order || !Array.isArray(order.items)) return false;
+            return order.items.some(it => {
+                if (it.isPO) return true;
+                if (String(it.name || '').includes('[PO]')) return true;
+                const matched = menuItems.find(m =>
+                    (it.menuId && String(m.id) === String(it.menuId)) ||
+                    String(m.name || '').toLowerCase() === String(it.name || '').toLowerCase()
+                );
+                return Boolean(matched && matched.isPO);
+            });
+        }
 
-        // =====================================================================
-        // KPI STATS
-        // =====================================================================
         function updateAdminStats() {
             const availCount = menuItems.filter(m => m.available !== false).length;
             const incomingCount = orderHistory.filter(o => o.status === 'incoming').length;
+            const poIncomingCount = orderHistory.filter(o => o.status === 'incoming' && isOrderPO(o)).length;
             const completedOrders = orderHistory.filter(o => o.status === 'completed');
             const cancelledCount = orderHistory.filter(o => o.status === 'cancelled').length;
             const totalRev = completedOrders.reduce((s, o) => s + Number(o.total || 0), 0);
@@ -1159,6 +1214,8 @@
             document.getElementById('stat-total-revenue').textContent = formatRupiah(totalRev);
 
             document.getElementById('badge-incoming-count').textContent = incomingCount;
+            const poBadgeEl = document.getElementById('badge-po-count');
+            if (poBadgeEl) poBadgeEl.textContent = poIncomingCount;
             document.getElementById('badge-completed-count').textContent = completedOrders.length;
             document.getElementById('badge-cancelled-count').textContent = cancelledCount;
             document.getElementById('badge-coupons-count').textContent = coupons.length;
@@ -1196,14 +1253,25 @@
             return '';
         }
 
+        function getMenuPoBadgeHTML(item) {
+            if (!item || !item.isPO) return '';
+            const quotaLabel = Number(item.poQuota || 0) > 0 ? `Kuota: ${item.poQuota}` : 'PO';
+            return `<span class="inline-block ml-1.5 px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[9px] font-bold">🗓️ ${quotaLabel}</span>`;
+        }
+
+        function toggleMenuPoFields() {
+            const isPo = Boolean(document.getElementById('menu-is-po-input')?.checked);
+            document.getElementById('menu-po-fields')?.classList.toggle('hidden', !isPo);
+        }
+
         function renderCategoryOptions() {
             const filterSel = document.getElementById('admin-filter-category');
             const formSel = document.getElementById('menu-category-input');
             if (filterSel) {
-                const prev = filterSel.value || 'ALL';
+                const prev = filterSel.value;
                 filterSel.innerHTML = `<option value="ALL">Semua Kategori</option>` +
                     menuCategories.map(c => `<option value="${c}">${c}</option>`).join('');
-                filterSel.value = menuCategories.includes(prev) ? prev : 'ALL';
+                if (prev && (prev === 'ALL' || menuCategories.includes(prev))) filterSel.value = prev;
             }
             if (formSel) {
                 const prev = formSel.value;
@@ -1241,7 +1309,8 @@
                                 <img src="${m.image || 'https://placehold.co/80x80/f1f5f9/64748b?text=Menu'}" onerror="this.src='https://placehold.co/80x80/f1f5f9/64748b?text=Menu'"
                                     class="w-10 h-10 rounded-xl object-cover bg-slate-100 shrink-0">
                                 <div class="min-w-0">
-                                    <p class="font-bold text-slate-900 truncate max-w-[240px]">${m.name}${getMenuBadgeHTML(m.badge)}</p>
+                                    <p class="font-bold text-slate-900 truncate max-w-[240px]">${m.name}${getMenuBadgeHTML(m.badge)}${getMenuPoBadgeHTML(m)}</p>
+                                    ${m.isPO && m.poNote ? `<p class="text-[10px] text-indigo-600 font-semibold">🗓️ ${m.poNote}</p>` : ''}
                                     ${m.variants?.title ? `<p class="text-[10px] text-orange-600 font-semibold">${m.variants.title} (${m.variants.options?.length || 0} opsi)</p>` : ''}
                                 </div>
                             </div>
@@ -1288,6 +1357,10 @@
             document.getElementById('menu-badge-input').value = item ? (item.badge || '') : '';
             document.getElementById('menu-image-input').value = item ? (item.image || '') : '';
             document.getElementById('menu-available-input').checked = item ? (item.available !== false) : true;
+            document.getElementById('menu-is-po-input').checked = Boolean(item?.isPO);
+            document.getElementById('menu-po-quota-input').value = item ? Number(item.poQuota || 0) : 0;
+            document.getElementById('menu-po-note-input').value = item ? (item.poNote || '') : '';
+            toggleMenuPoFields();
 
             if (item && item.variants && Array.isArray(item.variants.options)) {
                 document.getElementById('menu-variant-title-input').value = item.variants.title || '';
@@ -1349,6 +1422,9 @@
             const badge = document.getElementById('menu-badge-input').value || '';
             const image = document.getElementById('menu-image-input').value.trim();
             const available = Boolean(document.getElementById('menu-available-input').checked);
+            const isPO = Boolean(document.getElementById('menu-is-po-input').checked);
+            const poQuota = isPO ? Math.max(0, Number(document.getElementById('menu-po-quota-input').value || 0)) : 0;
+            const poNote = isPO ? (document.getElementById('menu-po-note-input').value || '').trim() : '';
             const variants = parseVariantInputString(
                 document.getElementById('menu-variant-title-input').value,
                 document.getElementById('menu-variant-options-input').value
@@ -1365,6 +1441,9 @@
                 badge,
                 image,
                 available,
+                isPO,
+                poQuota,
+                poNote,
                 variants
             };
 
@@ -1669,6 +1748,7 @@
 
         function renderAdminOrders() {
             const incoming = orderHistory.filter(o => o.status === 'incoming');
+            const poOrders = orderHistory.filter(o => isOrderPO(o));
             const completed = orderHistory.filter(o => o.status === 'completed');
             const cancelled = orderHistory.filter(o => o.status === 'cancelled');
             const filtered = getFilteredHistoryOrders();
@@ -1676,11 +1756,13 @@
             const emptyHtml = (msg) => `<div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-xs text-slate-400">${msg}</div>`;
 
             const incEl = document.getElementById('admin-incoming-list');
+            const poEl = document.getElementById('admin-po-list');
             const cmpEl = document.getElementById('admin-completed-list');
             const cnlEl = document.getElementById('admin-cancelled-list');
             const allEl = document.getElementById('admin-orders-list');
 
             if (incEl) incEl.innerHTML = incoming.length ? incoming.map(buildOrderCardHTML).join('') : emptyHtml('Belum ada pesanan masuk.');
+            if (poEl) poEl.innerHTML = poOrders.length ? poOrders.map(buildOrderCardHTML).join('') : emptyHtml('Belum ada pesanan Pre-Order (PO).');
             if (cmpEl) cmpEl.innerHTML = completed.length ? completed.map(buildOrderCardHTML).join('') : emptyHtml('Belum ada pesanan selesai.');
             if (cnlEl) cnlEl.innerHTML = cancelled.length ? cancelled.map(buildOrderCardHTML).join('') : emptyHtml('Belum ada pesanan dibatalkan.');
             if (allEl) allEl.innerHTML = filtered.length ? filtered.map(buildOrderCardHTML).join('') : emptyHtml('Tidak ada riwayat pesanan sesuai filter.');
