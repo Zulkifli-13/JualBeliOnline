@@ -675,8 +675,22 @@
                 description: raw.description !== undefined ? raw.description : (raw.desc || ''),
                 available: raw.available !== undefined ? Boolean(raw.available) : (raw.isAvailable !== undefined ? Boolean(raw.isAvailable) : true),
                 prepTime: Number(raw.prepTime || 0),
-                prepUnit: raw.prepUnit || 'minutes'
+                prepUnit: raw.prepUnit || 'minutes',
+                badge: String(raw.badge || '')
             };
+        }
+
+        function getCustomerBadgeHTML(badge) {
+            if (badge === 'best_seller') {
+                return `<span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-gradient-to-r from-orange-500 to-red-500 text-white text-[10px] font-extrabold shadow-md">🔥 Best Seller</span>`;
+            }
+            if (badge === 'new') {
+                return `<span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-extrabold shadow-md">🆕 Baru</span>`;
+            }
+            if (badge === 'promo') {
+                return `<span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold shadow-md">💸 Promo</span>`;
+            }
+            return '';
         }
 
         function loadStoreData() {
@@ -738,6 +752,7 @@
             if (savedCart) {
                 try {
                     cart = JSON.parse(savedCart);
+                    if (!Array.isArray(cart)) cart = [];
                 } catch (e) {
                     cart = [];
                 }
@@ -805,8 +820,12 @@
             return `${hh}:${mm}`;
         }
 
+        function formatRupiah(num) {
+            return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+        }
+
         // =====================================================================
-        // CATEGORY & MENU RENDERING
+        // BRANDING, BRANCHES, DELIVERY ZONES & MENU RENDERING
         // =====================================================================
         function applyStoreBranding() {
             const name = storeConfig.storeName || 'Dapur Nusantara';
@@ -868,7 +887,7 @@
                 updateSelectedBranchAddress();
             }
 
-            // Dropdown Zona Ongkir Delivery
+            // Dropdown Zona & Tarif Ongkir (Delivery)
             const zoneGroup = document.getElementById('delivery-zone-group');
             const zoneSelect = document.getElementById('checkout-delivery-zone');
             const zones = Array.isArray(storeConfig.deliveryZones) ? storeConfig.deliveryZones : [];
@@ -876,14 +895,13 @@
                 if (zones.length > 0) {
                     const prevZone = zoneSelect.value;
                     zoneSelect.innerHTML = zones.map((z, i) =>
-                        `<option value="${i}">${z.name} — ${Number(z.fee || 0) > 0 ? formatRupiah(z.fee) : 'Gratis Ongkir'}</option>`
+                        `<option value="${i}">${z.name} — ${formatRupiah(z.fee)}</option>`
                     ).join('');
                     if (prevZone && Number(prevZone) < zones.length) zoneSelect.value = prevZone;
                     zoneGroup.classList.remove('hidden');
-                    zoneSelect.required = true;
                 } else {
+                    zoneSelect.innerHTML = '';
                     zoneGroup.classList.add('hidden');
-                    zoneSelect.required = false;
                 }
             }
         }
@@ -900,8 +918,20 @@
             }
         }
 
-        function formatRupiah(num) {
-            return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+        function getSelectedShippingInfo() {
+            const selectedType = document.querySelector('input[name="orderType"]:checked')?.value || '';
+            if (selectedType.includes('Pickup')) {
+                return { zoneName: '', fee: 0 };
+            }
+            const zones = Array.isArray(storeConfig.deliveryZones) ? storeConfig.deliveryZones : [];
+            const zoneSelect = document.getElementById('checkout-delivery-zone');
+            if (zones.length === 0 || !zoneSelect) {
+                return { zoneName: '', fee: 0 };
+            }
+            const idx = Number(zoneSelect.value || 0);
+            const zone = zones[idx];
+            if (!zone) return { zoneName: '', fee: 0 };
+            return { zoneName: zone.name || '', fee: Number(zone.fee || 0) };
         }
 
         function renderCategoryTabs() {
@@ -989,6 +1019,7 @@
                                 <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-white/90 backdrop-blur-xs text-[10px] font-bold text-slate-700 shadow-2xs">
                                     ${item.category}
                                 </span>
+                                ${getCustomerBadgeHTML(item.badge)}
                                 ${prepLabel ? `
                                     <span class="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur-xs text-[10px] font-semibold text-white">
                                         <i class="fa-regular fa-clock mr-1"></i>${prepLabel}
@@ -1187,7 +1218,7 @@
         }
 
         // =====================================================================
-        // CART & SCHEDULE VALIDATION
+        // CART, COUPON, SHIPPING & SCHEDULE VALIDATION
         // =====================================================================
         function saveCart() {
             localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
@@ -1195,16 +1226,6 @@
 
         function getCartSubtotal() {
             return cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-        }
-
-        function getSelectedShippingInfo() {
-            const selectedType = document.querySelector('input[name="orderType"]:checked')?.value || 'Delivery (Antar ke Alamat)';
-            const isPickup = selectedType.includes('Pickup');
-            const zones = Array.isArray(storeConfig.deliveryZones) ? storeConfig.deliveryZones : [];
-            if (isPickup || zones.length === 0) return { zoneName: '', fee: 0 };
-            const idx = Number(document.getElementById('checkout-delivery-zone')?.value || 0);
-            const zone = zones[idx] || zones[0];
-            return { zoneName: zone ? zone.name : '', fee: zone ? Number(zone.fee || 0) : 0 };
         }
 
         function calculateCouponDiscount(subtotal) {
@@ -1235,7 +1256,6 @@
                 errEl.classList.remove('hidden');
                 return;
             }
-            // Cek batas tanggal kedaluwarsa (expired date)
             if (found.expiryDate) {
                 const todayStr = new Date().toISOString().slice(0, 10);
                 if (todayStr > found.expiryDate) {
@@ -1244,13 +1264,11 @@
                     return;
                 }
             }
-            // Cek batas kuota pemakaian
             if (Number(found.quota || 0) > 0 && Number(found.usedCount || 0) >= Number(found.quota)) {
                 errEl.textContent = 'Maaf, kuota kupon ini sudah habis.';
                 errEl.classList.remove('hidden');
                 return;
             }
-            // Cek hari tertentu
             if (Array.isArray(found.validDays) && found.validDays.length > 0) {
                 const todayName = DAYS_MAP_JS[new Date().getDay()];
                 if (!found.validDays.includes(todayName)) {
@@ -1292,17 +1310,6 @@
             document.getElementById('header-cart-badge').textContent = totalQty;
             document.getElementById('drawer-total-price').textContent = formatRupiah(totalPrice);
 
-            const shipRow = document.getElementById('drawer-shipping-row');
-            const shipZoneLabel = document.getElementById('drawer-shipping-zone-label');
-            const shipAmount = document.getElementById('drawer-shipping-amount');
-            if (shipRow && cart.length > 0 && shipping.zoneName) {
-                shipRow.classList.remove('hidden');
-                if (shipZoneLabel) shipZoneLabel.textContent = `(${shipping.zoneName})`;
-                if (shipAmount) shipAmount.textContent = shipping.fee > 0 ? formatRupiah(shipping.fee) : 'Gratis';
-            } else {
-                shipRow?.classList.add('hidden');
-            }
-
             const discRow = document.getElementById('drawer-discount-row');
             const discAmt = document.getElementById('drawer-discount-amount');
             const infoBox = document.getElementById('applied-coupon-info');
@@ -1326,6 +1333,19 @@
             } else {
                 discRow?.classList.add('hidden');
                 infoBox?.classList.add('hidden');
+            }
+
+            const shipRow = document.getElementById('drawer-shipping-row');
+            const shipZoneLbl = document.getElementById('drawer-shipping-zone-label');
+            const shipAmt = document.getElementById('drawer-shipping-amount');
+            if (shipRow && shipAmt) {
+                if (cart.length > 0 && shipping.fee > 0) {
+                    shipRow.classList.remove('hidden');
+                    if (shipZoneLbl) shipZoneLbl.textContent = shipping.zoneName ? `(${shipping.zoneName})` : '';
+                    shipAmt.textContent = formatRupiah(shipping.fee);
+                } else {
+                    shipRow.classList.add('hidden');
+                }
             }
 
             const floatingBar = document.getElementById('floating-cart-bar');
@@ -1502,7 +1522,7 @@
         }
 
         // =====================================================================
-        // CHECKOUT & SEND ORDER TO WHATSAPP + ADMIN LOG
+        // CHECKOUT & SEND ORDER TO WHATSAPP + ADMIN LOG + GOOGLE SHEETS
         // =====================================================================
         function handleSubmitOrderClick() {
             const form = document.getElementById('checkout-form');
@@ -1568,7 +1588,6 @@
             const couponCode = appliedCoupon ? appliedCoupon.code : '';
             const freeProductBonus = (appliedCoupon && appliedCoupon.type === 'free_product') ? (appliedCoupon.freeProduct || '') : '';
 
-            // Tambah jumlah pemakaian kupon jika digunakan
             if (couponCode) {
                 const cIdx = availableCoupons.findIndex(c => c.code === couponCode);
                 if (cIdx !== -1) {
@@ -1577,7 +1596,6 @@
                 }
             }
 
-            // Simpan riwayat pesanan ke localStorage agar tampil di Admin Panel
             let existingOrders = [];
             try {
                 const parsedOrders = JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS) || '[]');
@@ -1593,13 +1611,13 @@
                 customerName,
                 customerPhone,
                 address,
+                shippingZone: shipping.zoneName,
+                shippingFee: shipping.fee,
                 pickupBranch: pickupBranchText,
                 schedule: scheduleText,
                 paymentMethod,
                 total: totalAmount,
                 subtotal: subtotalAmount,
-                shippingZone: shipping.zoneName,
-                shippingFee: shipping.fee,
                 couponCode,
                 discount: discountAmount,
                 freeProduct: freeProductBonus,
@@ -1619,7 +1637,6 @@
             existingOrders.unshift(newOrderRecord);
             localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(existingOrders));
 
-            // Kirim otomatis ke Google Sheets jika URL Cloud sudah diatur di Admin Panel
             const cloudUrl = (storeConfig.sheetApiUrl || DEFAULT_CONFIG.sheetApiUrl || '').trim();
             if (cloudUrl) {
                 fetch(cloudUrl, {
@@ -1643,11 +1660,9 @@
 
             if (isPickup && pickupBranchText) {
                 lines.push(`*Cabang Pickup:* ${pickupBranchText}`);
-            } else if (address) {
-                lines.push(`*Alamat Antar:* ${address}`);
-                if (shipping.zoneName) {
-                    lines.push(`*Wilayah Ongkir:* ${shipping.zoneName} (${shipping.fee > 0 ? formatRupiah(shipping.fee) : 'Gratis'})`);
-                }
+            } else {
+                if (shipping.zoneName) lines.push(`*Wilayah / Ongkir:* ${shipping.zoneName} (${formatRupiah(shipping.fee)})`);
+                if (address) lines.push(`*Alamat Antar:* ${address}`);
             }
 
             lines.push(`*Jadwal:* ${scheduleText}`);
@@ -1669,8 +1684,8 @@
                 lines.push(`*Subtotal:* ${formatRupiah(subtotalAmount)}`);
                 lines.push(`*Kode Promo (${couponCode}):* -${formatRupiah(discountAmount)}`);
             }
-            if (!isPickup && shipping.zoneName) {
-                lines.push(`*Ongkir (${shipping.zoneName}):* ${shipping.fee > 0 ? formatRupiah(shipping.fee) : 'Gratis'}`);
+            if (shipping.fee > 0) {
+                lines.push(`*Ongkir (${shipping.zoneName}):* ${formatRupiah(shipping.fee)}`);
             }
             lines.push(`*Total Pembayaran: ${formatRupiah(totalAmount)}*`);
             lines.push(`Terima kasih!`);
@@ -1678,7 +1693,6 @@
             const waNumber = (storeConfig.waNumber || '6285942196000').replace(/[^0-9]/g, '');
             const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
 
-            // Clear cart & coupon after checkout
             cart = [];
             appliedCoupon = null;
             const cpnInput = document.getElementById('checkout-coupon-input');

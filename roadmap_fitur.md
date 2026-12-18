@@ -72,26 +72,7 @@ Opsi B — Integrasi API Kurir Ekspedisi (RajaOngkir / Biteship) (Cocok untuk pe
 
 Prioritas 5 — Pengalaman Pelanggan & Konversi
 
-[ ] 14. Riwayat Pesanan di HP Pelanggan ("Pesan Lagi")
 
-Menyimpan riwayat pesanan di localStorage perangkat pelanggan.
-
-Tombol "Pesan Lagi" untuk memasukkan kembali menu pesanan lama ke keranjang dalam 1 klik (repeat order).
-
-[ ] 15. Label / Badge Menu (Best Seller, Baru, Promo)
+[ ] 14. Label / Badge Menu (Best Seller, Baru, Promo)
 
 Admin dapat memberi tanda khusus seperti 🔥 Best Seller, 🆕 Baru, atau 💸 Promo pada kartu menu di admin.html agar tampil menonjol di index.html.
-
-[ ] 16. Lacak Status Pesanan untuk Pelanggan
-
-Pelanggan dapat memasukkan ID Pesanan atau No. HP di index.html untuk melihat status terbaru dari Google Sheets (Menunggu, Selesai, atau Dibatalkan + alasan).
-
-[ ] 17. Metode Pembayaran QRIS Dinamis & Salin No. Rekening
-
-Admin dapat meng-upload gambar QRIS toko dan info rekening bank di admin.html.
-
-Otomatis tampil di drawer checkout index.html saat pelanggan memilih QRIS / Transfer Bank, lengkap dengan tombol Salin No. Rekening.
-
-[ ] 18. Mode Pre-Order (PO) / Batas Kuota Harian
-
-Pengaturan kuota terbatas per menu (misal: 20 porsi/hari). Saat kuota habis, menu otomatis berubah menjadi Stok Habis.
