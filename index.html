@@ -200,6 +200,7 @@
                         </span>
                     </div>
                     <h4 id="detail-modal-name" class="font-display font-extrabold text-xl text-slate-900 mt-1.5">Nama Menu</h4>
+                    <div id="detail-modal-po-info" class="hidden mt-1.5 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-100 text-[11px] text-indigo-700 font-semibold space-y-0.5"></div>
                     <p id="detail-modal-desc" class="text-xs text-slate-500 leading-relaxed mt-1">Deskripsi menu</p>
                     <p id="detail-modal-price" class="font-display font-extrabold text-lg text-brand-600 mt-2">Rp 0</p>
                 </div>
@@ -262,145 +263,145 @@
                     <div id="cart-items-container" class="space-y-2.5">
                         <!-- Rendered dynamically -->
                     </div>
+                    <!-- Peringatan Campuran Ready Stock & PO -->
+                    <div id="cart-mixed-po-warning" class="hidden mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] leading-relaxed">
+                        <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+                        <strong>Perhatian:</strong> Keranjang berisi campuran menu <strong>Ready Stock</strong> &amp; <strong>Pre-Order (PO)</strong>. Jadwal antar/ambil otomatis mengikuti <strong>Tanggal Ready PO</strong> (dikirim bersamaan).
+                    </div>
                 </div>
 
                 <!-- Checkout Form -->
-                <form id="checkout-form" onsubmit="submitOrderToWhatsApp(event)" class="space-y-4 pt-4 border-t border-slate-200">
-                    <h4 class="font-display font-bold text-sm text-slate-900">Data Pemesan & Pengiriman</h4>
-
-                    <!-- Order Type Toggle -->
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <label class="cursor-pointer">
-                            <input type="radio" name="orderType" value="Delivery (Antar ke Alamat)" checked onchange="toggleOrderTypeFields()" class="peer sr-only">
-                            <div class="p-3 rounded-xl border border-slate-200 peer-checked:border-brand-600 peer-checked:bg-brand-50 text-center transition-all">
-                                <i class="fa-solid fa-motorcycle text-brand-600 mb-1 block"></i>
-                                <span class="text-xs font-bold text-slate-800">Delivery (Antar)</span>
-                            </div>
-                        </label>
-                        <label class="cursor-pointer">
-                            <input type="radio" name="orderType" value="Pickup (Ambil Sendiri)" onchange="toggleOrderTypeFields()" class="peer sr-only">
-                            <div class="p-3 rounded-xl border border-slate-200 peer-checked:border-brand-600 peer-checked:bg-brand-50 text-center transition-all">
-                                <i class="fa-solid fa-bag-shopping text-brand-600 mb-1 block"></i>
-                                <span class="text-xs font-bold text-slate-800">Ambil Sendiri</span>
-                            </div>
-                        </label>
+                <form id="checkout-form" onsubmit="submitOrderToWhatsApp(event)" class="space-y-4 border-t border-slate-100 pt-5">
+                    <!-- Tipe Pesanan -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-2">Tipe Pesanan</label>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="orderType" value="Delivery (Antar ke Alamat)" checked onchange="toggleOrderTypeFields()" class="peer sr-only">
+                                <div class="p-3 rounded-xl border border-slate-200 peer-checked:border-brand-600 peer-checked:bg-brand-50 text-center transition-all">
+                                    <i class="fa-solid fa-motorcycle text-brand-600 mb-1 block"></i>
+                                    <span class="text-xs font-bold text-slate-800">Delivery</span>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="orderType" value="Pickup (Ambil Sendiri)" onchange="toggleOrderTypeFields()" class="peer sr-only">
+                                <div class="p-3 rounded-xl border border-slate-200 peer-checked:border-brand-600 peer-checked:bg-brand-50 text-center transition-all">
+                                    <i class="fa-solid fa-store text-brand-600 mb-1 block"></i>
+                                    <span class="text-xs font-bold text-slate-800">Pickup</span>
+                                </div>
+                            </label>
+                        </div>
                     </div>
 
+                    <!-- Nama & No WA -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">Nama Pemesan <span class="text-red-500">*</span></label>
-                            <input type="text" id="checkout-name" required placeholder="Nama lengkap..."
+                            <input type="text" id="checkout-name" required placeholder="Nama Anda"
                                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white text-xs outline-none">
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">No. HP / WhatsApp <span class="text-red-500">*</span></label>
-                            <input type="tel" id="checkout-phone" required placeholder="0812xxxx..."
+                            <label class="block text-xs font-bold text-slate-700 mb-1">No. WhatsApp <span class="text-red-500">*</span></label>
+                            <input type="tel" id="checkout-phone" required placeholder="0812xxxx"
                                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white text-xs outline-none">
                         </div>
                     </div>
 
-                    <!-- Delivery Address Field -->
-                    <div id="delivery-address-group" class="space-y-3">
-                        <div id="delivery-zone-group" class="hidden">
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Wilayah / Kecamatan (Ongkir) <span class="text-red-500">*</span></label>
-                            <select id="checkout-delivery-zone" onchange="updateCartUI()"
-                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white text-xs font-semibold outline-none">
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">Alamat Lengkap Pengantaran <span class="text-red-500">*</span></label>
-                            <textarea id="checkout-address" rows="2" required placeholder="Nama jalan, nomor rumah, patokan..."
-                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white text-xs outline-none"></textarea>
-                        </div>
-                    </div>
-
-                    <!-- Pickup Branch Selector Field -->
-                    <div id="pickup-branch-group" class="hidden">
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Cabang Pengambilan <span class="text-red-500">*</span></label>
-                        <select id="checkout-pickup-branch" onchange="updateSelectedBranchAddress()"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white text-xs font-semibold outline-none">
-                            <!-- Rendered dynamically from storeConfig.branches -->
+                    <!-- Delivery: Zona Ongkir & Alamat -->
+                    <div id="delivery-zone-group" class="hidden">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Wilayah / Zona Ongkir</label>
+                        <select id="checkout-delivery-zone" onchange="updateCartUI()"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 text-xs font-semibold outline-none">
                         </select>
-                        <p id="selected-branch-address-info" class="text-[11px] text-slate-500 mt-1.5 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200/70">
-                            <i class="fa-solid fa-location-dot text-brand-600 mr-1"></i> <span>-</span>
+                    </div>
+                    <div id="delivery-address-group">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Alamat Lengkap Pengantaran <span class="text-red-500">*</span></label>
+                        <textarea id="checkout-address" rows="2" required placeholder="Nama jalan, nomor rumah, patokan..."
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white text-xs outline-none"></textarea>
+                    </div>
+
+                    <!-- Pickup: Cabang -->
+                    <div id="pickup-branch-group" class="hidden">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Cabang Pickup</label>
+                        <select id="checkout-pickup-branch" onchange="updateSelectedBranchAddress()"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 text-xs font-semibold outline-none">
+                        </select>
+                        <p id="selected-branch-address-info" class="text-[11px] text-slate-500 mt-1 flex items-start gap-1">
+                            <i class="fa-solid fa-location-dot text-brand-600 mt-0.5"></i>
+                            <span>-</span>
                         </p>
                     </div>
 
-                    <!-- Schedule & Prep Time Estimation -->
-                    <div>
-                        <div class="flex items-center justify-between mb-1">
+                    <!-- Tanggal & Waktu Pengantaran / Pengambilan -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
                             <label id="schedule-field-label" class="block text-xs font-bold text-slate-700">Tanggal & Waktu Pengantaran</label>
-                            <span id="prep-time-info-badge" class="hidden text-[11px] font-semibold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md">
-                                <i class="fa-solid fa-fire-burner mr-1"></i> Est. masak: <span id="max-prep-label">0 menit</span>
+                            <span id="prep-time-info-badge" class="hidden px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 text-[10px] font-bold">
+                                <i class="fa-regular fa-clock mr-1"></i>Est. <span id="max-prep-label">0 menit</span>
                             </span>
                         </div>
-                        <div class="mb-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <input type="date" id="checkout-schedule-date" onchange="validateSelectedScheduleTime()"
                                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 text-xs font-semibold outline-none">
-                        </div>
-                        <div class="grid grid-cols-2 gap-2.5">
                             <select id="checkout-schedule-type" onchange="toggleCustomTimeInput()"
-                                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 text-xs font-semibold outline-none">
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 text-xs font-semibold outline-none">
                                 <option value="asap">Secepatnya</option>
                                 <option value="scheduled">Pilih Jam Tertentu</option>
                             </select>
-                            <input type="time" id="checkout-custom-time" onchange="validateSelectedScheduleTime()"
-                                class="hidden w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 text-xs font-semibold outline-none">
                         </div>
-                        <p id="earliest-ready-hint" class="text-[11px] text-slate-500 mt-1.5">
-                            <!-- Rendered dynamically -->
-                        </p>
-                        <p id="schedule-time-error" class="hidden text-[11px] text-red-600 font-semibold mt-1">
-                            <i class="fa-solid fa-circle-exclamation mr-1"></i> Jam yang dipilih kurang dari waktu penyiapan makanan!
-                        </p>
+                        <input type="time" id="checkout-custom-time" oninput="validateSelectedScheduleTime()"
+                            class="hidden w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 text-xs font-semibold outline-none">
+                        <p id="earliest-ready-hint" class="text-[10px] text-slate-500"></p>
+                        <p id="schedule-time-error" class="hidden text-[11px] font-semibold text-red-600"></p>
                     </div>
 
-                    <!-- Payment Method -->
+                    <!-- Metode Pembayaran -->
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Metode Pembayaran</label>
-                        <select id="checkout-payment" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 text-xs font-semibold outline-none">
-                            <option value="COD (Bayar di Tempat)">COD (Bayar Tunai saat Terima)</option>
+                        <select id="checkout-payment"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 text-xs font-semibold outline-none">
+                            <option value="COD (Bayar di Tempat)">COD (Bayar di Tempat)</option>
                             <option value="Transfer Bank">Transfer Bank</option>
                             <option value="QRIS / E-Wallet">QRIS / E-Wallet</option>
                         </select>
                     </div>
+
+                    <!-- Kupon Promo -->
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-bold text-slate-700">Kode Promo / Kupon <span class="text-slate-400 font-normal">(opsional)</span></label>
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="checkout-coupon-input" placeholder="Masukkan kode promo"
+                                oninput="this.value = this.value.toUpperCase().replace(/\s+/g, '')"
+                                class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 text-xs font-mono font-bold uppercase outline-none">
+                            <button type="button" onclick="applyPromoCoupon()"
+                                class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0">
+                                Pakai
+                            </button>
+                        </div>
+                        <p id="coupon-error-msg" class="hidden text-[11px] font-semibold text-red-600"></p>
+                        <div id="applied-coupon-info" class="hidden flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
+                            <span id="applied-coupon-label"></span>
+                            <button type="button" onclick="removeAppliedCoupon()" class="text-red-500 hover:underline ml-2">Hapus</button>
+                        </div>
+                    </div>
+
+                    <!-- Ringkasan Harga -->
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-xs">
+                        <div id="drawer-discount-row" class="hidden flex items-center justify-between text-emerald-600 font-semibold">
+                            <span>Diskon Kupon</span>
+                            <span id="drawer-discount-amount">- Rp 0</span>
+                        </div>
+                        <div id="drawer-shipping-row" class="hidden flex items-center justify-between text-slate-600">
+                            <span>Ongkir <span id="drawer-shipping-zone-label" class="text-[10px]"></span></span>
+                            <span id="drawer-shipping-amount" class="font-semibold">Rp 0</span>
+                        </div>
+                        <div class="flex items-center justify-between pt-1.5 border-t border-slate-200/80 font-display font-extrabold text-sm text-slate-900">
+                            <span>Total Pembayaran</span>
+                            <span id="drawer-total-price" class="text-brand-600">Rp 0</span>
+                        </div>
+                    </div>
                 </form>
-            </div>
 
-            <!-- Drawer Footer -->
-            <div class="p-5 bg-slate-50 border-t border-slate-200 space-y-3 shrink-0">
-                <!-- Kupon Promo / Kode Voucher -->
-                <div class="space-y-1.5">
-                    <div class="flex items-center gap-2">
-                        <input type="text" id="checkout-coupon-input" placeholder="Punya Kode Promo?"
-                            oninput="this.value = this.value.toUpperCase().replace(/\s+/g, '')"
-                            class="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 focus:border-brand-500 text-xs font-mono font-bold uppercase outline-none">
-                        <button type="button" onclick="applyPromoCoupon()"
-                            class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 transition-all">
-                            Pakai
-                        </button>
-                    </div>
-                    <div id="applied-coupon-info" class="hidden flex items-center justify-between text-[11px] bg-emerald-50 border border-emerald-200/80 text-emerald-700 px-3 py-1.5 rounded-xl font-semibold">
-                        <span id="applied-coupon-label"><i class="fa-solid fa-ticket mr-1"></i> Kupon aktif</span>
-                        <button type="button" onclick="removeAppliedCoupon()" class="text-red-500 hover:underline font-bold ml-2">Hapus</button>
-                    </div>
-                    <p id="coupon-error-msg" class="hidden text-[11px] text-red-600 font-semibold"></p>
-                </div>
-
-                <div class="space-y-1">
-                    <div id="drawer-discount-row" class="hidden flex items-center justify-between text-xs text-emerald-600 font-semibold">
-                        <span>Diskon Promo</span>
-                        <span id="drawer-discount-amount">- Rp 0</span>
-                    </div>
-                    <div id="drawer-shipping-row" class="hidden flex items-center justify-between text-xs text-slate-600 font-semibold">
-                        <span>Ongkir <span id="drawer-shipping-zone-label" class="text-slate-400 font-normal"></span></span>
-                        <span id="drawer-shipping-amount">Rp 0</span>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold text-slate-500">Total Pembayaran</span>
-                        <span id="drawer-total-price" class="font-display font-extrabold text-xl text-brand-600">Rp 0</span>
-                    </div>
-                </div>
                 <button type="button" onclick="handleSubmitOrderClick()" id="btn-submit-wa"
                     class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all active:scale-95">
                     <i class="fa-brands fa-whatsapp text-lg"></i>
@@ -683,6 +684,7 @@
                 isPO: Boolean(raw.isPO),
                 poQuota: Number(raw.poQuota || 0),
                 poReadyDate: String(raw.poReadyDate || ''),
+                poCloseDate: String(raw.poCloseDate || ''),
                 poNote: String(raw.poNote || '')
             };
         }
@@ -1132,11 +1134,12 @@
 
             grid.innerHTML = filtered.map(item => {
                 const prepLabel = formatPrepDurationLabel(item);
-                const isSoldOut = item.available === false;
+                const isPoClosed = Boolean(item.isPO && item.poCloseDate && getTodayDateString() > item.poCloseDate);
+                const isSoldOut = item.available === false || isPoClosed;
                 const safeId = String(item.id).replace(/"/g, '&quot;');
                 const descText = item.description || '';
                 const poBadge = item.isPO
-                    ? `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-bold">🗓️ Pre-Order${Number(item.poQuota || 0) > 0 ? ` • Sisa ${item.poQuota}` : ''}</span>`
+                    ? `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md ${isPoClosed ? 'bg-slate-200 text-slate-600' : 'bg-indigo-50 text-indigo-700'} text-[10px] font-bold">🗓️ ${isPoClosed ? 'PO Ditutup' : `Pre-Order${Number(item.poQuota || 0) > 0 ? ` • Sisa ${item.poQuota}` : ''}`}</span>`
                     : '';
 
                 return `
@@ -1158,8 +1161,8 @@
                                 ` : ''}
                                 ${isSoldOut ? `
                                     <div class="absolute inset-0 bg-slate-900/60 flex items-center justify-center">
-                                        <span class="px-3.5 py-1.5 rounded-full bg-red-600 text-white text-xs font-extrabold tracking-wide uppercase shadow-md">
-                                            Stok Habis
+                                        <span class="px-3.5 py-1.5 rounded-full ${isPoClosed ? 'bg-slate-700' : 'bg-red-600'} text-white text-xs font-extrabold tracking-wide uppercase shadow-md">
+                                            ${isPoClosed ? 'PO Ditutup' : 'Stok Habis'}
                                         </span>
                                     </div>
                                 ` : ''}
@@ -1168,7 +1171,8 @@
                             <div class="p-4 pb-2">
                                 <h4 class="font-display font-bold text-base text-slate-900 group-hover:text-brand-600 transition-colors line-clamp-1">${item.name}</h4>
                                 ${poBadge}
-                                ${item.isPO && item.poNote ? `<p class="text-[10px] text-indigo-600 font-semibold mt-0.5 line-clamp-1">${item.poNote}</p>` : ''}
+                                ${item.isPO && (item.poReadyDate || item.poCloseDate) ? `<p class="text-[10px] text-indigo-600 font-semibold mt-0.5 line-clamp-1">${[item.poReadyDate ? `Ready: ${item.poReadyDate}` : '', item.poCloseDate ? `Tutup: ${item.poCloseDate}` : ''].filter(Boolean).join(' • ')}</p>` : ''}
+                                ${item.isPO && item.poNote ? `<p class="text-[10px] text-slate-500 font-medium mt-0.5 line-clamp-1">${item.poNote}</p>` : ''}
                                 <p class="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">${descText}</p>
                             </div>
                         </div>
@@ -1214,6 +1218,10 @@
         function openProductDetailModal(id) {
             const item = menuItems.find(m => String(m.id) === String(id));
             if (!item || !item.available) return;
+            if (item.isPO && item.poCloseDate && getTodayDateString() > item.poCloseDate) {
+                showToast(`Maaf, masa Pre-Order untuk "${item.name}" sudah ditutup.`);
+                return;
+            }
 
             currentModalItem = item;
             currentModalQty = 1;
@@ -1225,6 +1233,21 @@
             document.getElementById('detail-modal-desc').textContent = item.description;
             document.getElementById('detail-modal-note').value = '';
             document.getElementById('detail-modal-qty').textContent = '1';
+
+            const poInfoEl = document.getElementById('detail-modal-po-info');
+            if (poInfoEl) {
+                if (item.isPO) {
+                    const parts = [];
+                    if (Number(item.poQuota || 0) > 0) parts.push(`<div><i class="fa-solid fa-box-open mr-1"></i> Sisa kuota: <strong>${item.poQuota} porsi</strong></div>`);
+                    if (item.poReadyDate) parts.push(`<div><i class="fa-regular fa-calendar-check mr-1"></i> Ready: <strong>${formatDateID(item.poReadyDate)}</strong></div>`);
+                    if (item.poCloseDate) parts.push(`<div><i class="fa-regular fa-calendar-xmark mr-1"></i> Tutup PO: <strong>${formatDateID(item.poCloseDate)}</strong></div>`);
+                    if (item.poNote) parts.push(`<div><i class="fa-solid fa-circle-info mr-1"></i> ${item.poNote}</div>`);
+                    poInfoEl.innerHTML = parts.join('') || '<div>🗓️ Menu Pre-Order (PO)</div>';
+                    poInfoEl.classList.remove('hidden');
+                } else {
+                    poInfoEl.classList.add('hidden');
+                }
+            }
 
             const prepBadge = document.getElementById('detail-modal-prep');
             const prepLabel = formatPrepDurationLabel(item);
@@ -1451,8 +1474,10 @@
             const shipping = getSelectedShippingInfo();
             const totalPrice = Math.max(0, subtotal - discount) + (cart.length > 0 ? shipping.fee : 0);
 
-            document.getElementById('header-cart-badge').textContent = totalQty;
-            document.getElementById('drawer-total-price').textContent = formatRupiah(totalPrice);
+            const headerCartBadge = document.getElementById('header-cart-badge');
+            if (headerCartBadge) headerCartBadge.textContent = totalQty;
+            const drawerTotalPrice = document.getElementById('drawer-total-price');
+            if (drawerTotalPrice) drawerTotalPrice.textContent = formatRupiah(totalPrice);
 
             const discRow = document.getElementById('drawer-discount-row');
             const discAmt = document.getElementById('drawer-discount-amount');
@@ -1507,6 +1532,12 @@
             if (clearBtn) clearBtn.classList.toggle('hidden', cart.length === 0);
 
             renderCartItems();
+            const mixedWarnEl = document.getElementById('cart-mixed-po-warning');
+            if (mixedWarnEl) {
+                const hasPoItem = cart.some(c => Boolean(c.isPO));
+                const hasReadyItem = cart.some(c => !c.isPO);
+                mixedWarnEl.classList.toggle('hidden', !(hasPoItem && hasReadyItem));
+            }
             updateScheduleConstraints();
         }
 
@@ -1541,7 +1572,15 @@
 
         function updateCartItemQty(index, delta) {
             if (!cart[index]) return;
-            cart[index].qty += delta;
+            const nextQty = cart[index].qty + delta;
+            if (delta > 0) {
+                const liveMenu = menuItems.find(m => String(m.id) === String(cart[index].menuId));
+                if (liveMenu && liveMenu.isPO && Number(liveMenu.poQuota || 0) > 0 && nextQty > Number(liveMenu.poQuota)) {
+                    showToast(`Maksimal kuota PO menu ini adalah ${liveMenu.poQuota} porsi.`);
+                    return;
+                }
+            }
+            cart[index].qty = nextQty;
             if (cart[index].qty <= 0) {
                 cart.splice(index, 1);
             }
@@ -1645,28 +1684,30 @@
             const hintEl = document.getElementById('earliest-ready-hint');
 
             if (isFuturePoMin) {
-                if (maxPrepMins > 0) {
+                if (prepBadge && maxPrepLabel && maxPrepMins > 0) {
                     prepBadge.classList.remove('hidden');
                     maxPrepLabel.textContent = formatMinutesHuman(maxPrepMins);
-                } else {
+                } else if (prepBadge) {
                     prepBadge.classList.add('hidden');
                 }
-                scheduleTypeSelect.options[0].textContent = 'Secepatnya (Saat Ready PO)';
-                hintEl.textContent = `Pesanan PO hanya dapat diantar/diambil mulai ${formatDateID(minDateStr)}.`;
+                if (scheduleTypeSelect?.options?.[0]) scheduleTypeSelect.options[0].textContent = 'Secepatnya (Saat Ready PO)';
+                if (hintEl) hintEl.textContent = `Pesanan PO hanya dapat diantar/diambil mulai ${formatDateID(minDateStr)}.`;
             } else if (maxPrepMins > 0) {
-                prepBadge.classList.remove('hidden');
-                maxPrepLabel.textContent = formatMinutesHuman(maxPrepMins);
-                scheduleTypeSelect.options[0].textContent = `Secepatnya (± ${earliestHHMM})`;
-                hintEl.textContent = `Minimal jam pengambilan/pengantaran: pukul ${earliestHHMM} (Jam pesan + ${formatMinutesHuman(maxPrepMins)} waktu penyiapan).`;
+                if (prepBadge) prepBadge.classList.remove('hidden');
+                if (maxPrepLabel) maxPrepLabel.textContent = formatMinutesHuman(maxPrepMins);
+                if (scheduleTypeSelect?.options?.[0]) scheduleTypeSelect.options[0].textContent = `Secepatnya (± ${earliestHHMM})`;
+                if (hintEl) hintEl.textContent = `Minimal jam pengambilan/pengantaran: pukul ${earliestHHMM} (Jam pesan + ${formatMinutesHuman(maxPrepMins)} waktu penyiapan).`;
             } else {
-                prepBadge.classList.add('hidden');
-                scheduleTypeSelect.options[0].textContent = 'Secepatnya (Segera Diproses)';
-                hintEl.textContent = `Dapat dipesan mulai pukul ${earliestHHMM}.`;
+                if (prepBadge) prepBadge.classList.add('hidden');
+                if (scheduleTypeSelect?.options?.[0]) scheduleTypeSelect.options[0].textContent = 'Secepatnya (Segera Diproses)';
+                if (hintEl) hintEl.textContent = `Dapat dipesan mulai pukul ${earliestHHMM}.`;
             }
 
-            customTimeInput.min = isFuturePoMin ? '' : earliestHHMM;
-            if (!customTimeInput.value) {
-                customTimeInput.value = earliestHHMM;
+            if (customTimeInput) {
+                customTimeInput.min = isFuturePoMin ? '' : earliestHHMM;
+                if (!customTimeInput.value) {
+                    customTimeInput.value = earliestHHMM;
+                }
             }
             validateSelectedScheduleTime();
         }
@@ -1688,7 +1729,7 @@
         }
 
         function validateSelectedScheduleTime() {
-            const type = document.getElementById('checkout-schedule-type').value;
+            const type = document.getElementById('checkout-schedule-type')?.value || 'asap';
             const dateInput = document.getElementById('checkout-schedule-date');
             const timeInput = document.getElementById('checkout-custom-time');
             const errorEl = document.getElementById('schedule-time-error');
@@ -1696,19 +1737,21 @@
             const minDateStr = getMinScheduleDate();
             if (dateInput && dateInput.value && dateInput.value < minDateStr) {
                 dateInput.value = minDateStr;
-                errorEl.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i> Pesanan PO baru ready mulai <strong>${formatDateID(minDateStr)}</strong>.`;
-                errorEl.classList.remove('hidden');
+                if (errorEl) {
+                    errorEl.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i> Pesanan PO baru ready mulai <strong>${formatDateID(minDateStr)}</strong>.`;
+                    errorEl.classList.remove('hidden');
+                }
                 return false;
             }
 
-            if (type !== 'scheduled' || !timeInput.value) {
-                errorEl.classList.add('hidden');
+            if (type !== 'scheduled' || !timeInput || !timeInput.value) {
+                errorEl?.classList.add('hidden');
                 return true;
             }
 
             // Jika memilih tanggal di masa depan (misal pesanan PO), jam bebas dipilih
             if (dateInput && dateInput.value && dateInput.value > getTodayDateString()) {
-                errorEl.classList.add('hidden');
+                errorEl?.classList.add('hidden');
                 return true;
             }
 
@@ -1721,12 +1764,14 @@
 
             if (selectedDate.getTime() < earliestDate.getTime() - 59000) {
                 const earliestHHMM = formatTimeHHMM(earliestDate);
-                errorEl.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i> Tidak dapat memilih di bawah pukul <strong>${earliestHHMM}</strong> (membutuhkan ${formatMinutesHuman(maxPrepMins)} penyiapan).`;
-                errorEl.classList.remove('hidden');
+                if (errorEl) {
+                    errorEl.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i> Tidak dapat memilih di bawah pukul <strong>${earliestHHMM}</strong> (membutuhkan ${formatMinutesHuman(maxPrepMins)} penyiapan).`;
+                    errorEl.classList.remove('hidden');
+                }
                 return false;
             }
 
-            errorEl.classList.add('hidden');
+            errorEl?.classList.add('hidden');
             return true;
         }
 
