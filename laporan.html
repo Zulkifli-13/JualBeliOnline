@@ -10,8 +10,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Chart.js untuk Grafik Tren Omzet -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- SheetJS (XLSX) untuk Export Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -24,261 +26,522 @@
             }
         }
     </script>
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            body { background: #fff !important; }
+            .print-card { break-inside: avoid; box-shadow: none !important; border-color: #cbd5e1 !important; }
+        }
+    </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen pb-14">
 
-    <!-- Sticky Header -->
-    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
+    <!-- Toast Container -->
+    <div id="toast-container" class="no-print fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header -->
+    <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-sm shrink-0">
+                <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-sm shrink-0">
                     <i class="fa-solid fa-chart-line"></i>
                 </div>
                 <div class="min-w-0">
-                    <h1 id="report-store-name" class="font-display font-extrabold text-base text-slate-900 truncate">Dashboard Laporan</h1>
-                    <p class="text-[11px] font-medium text-slate-500 truncate">Ringkasan Penjualan & Arsip Sheet Laporan</p>
+                    <h1 id="report-store-name" class="font-display font-extrabold text-base text-slate-900 truncate">Laporan Penjualan</h1>
                 </div>
             </div>
+
             <div class="flex items-center gap-2">
-                <button type="button" onclick="syncReportFromCloud()" id="btn-sync-report"
-                    class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all">
+                <button type="button" onclick="syncReportFromCloud(true)" title="Tarik ulang dari sheet Laporan"
+                    class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
                     <i class="fa-solid fa-rotate"></i>
-                    <span class="hidden sm:inline">Sinkron Sheet Laporan</span>
+                    <span class="hidden sm:inline">Refresh</span>
                 </button>
-                <a href="admin.html" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-all">
+                <button type="button" onclick="exportReportToExcel()"
+                    class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span class="hidden sm:inline">Export Excel</span>
+                </button>
+                <button type="button" onclick="window.print()"
+                    class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors">
+                    <i class="fa-solid fa-print"></i>
+                    <span class="hidden sm:inline">Cetak PDF</span>
+                </button>
+                <a href="admin.html"
+                    class="px-3.5 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
                     <i class="fa-solid fa-arrow-left"></i>
-                    <span class="hidden sm:inline">Kembali ke Admin</span>
+                    <span class="hidden sm:inline">Admin</span>
                 </a>
             </div>
         </div>
     </header>
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
-        <!-- Info Banner -->
-        <div id="report-source-banner" class="bg-white border border-slate-200/80 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span class="text-slate-600 font-medium">
-                <i class="fa-solid fa-circle-info text-emerald-600 mr-1.5"></i>
-                Sumber data: <strong id="report-source-label">Lokal (browser)</strong> — Arsip di sheet <strong>Laporan</strong> tetap aman meski pesanan di Admin dihapus.
-            </span>
-            <span id="report-last-updated" class="text-[11px] text-slate-400"></span>
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-5">
+
+        <!-- Print Header (only visible when printing) -->
+        <div class="hidden print:block border-b border-slate-300 pb-3 mb-4">
+            <h1 id="print-title" class="font-display font-extrabold text-xl text-slate-900">Laporan Penjualan - Dapur Nusantara</h1>
+            <p id="print-period-subtitle" class="text-xs text-slate-600 mt-0.5">Periode: -</p>
         </div>
 
-        <!-- 4 Summary KPI Cards -->
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs space-y-2">
-                <div class="flex items-start justify-between gap-2">
-                    <p class="text-xs font-semibold text-slate-500">Omzet Hari Ini</p>
-                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
-                        <i class="fa-solid fa-coins"></i>
-                    </div>
+        <!-- 2. FILTER PERIODE WAKTU -->
+        <section class="no-print bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-slate-700 mr-1"><i class="fa-regular fa-calendar mr-1 text-blue-600"></i> Periode:</span>
+                <select id="filter-period" onchange="handlePeriodChange()"
+                    class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:border-blue-500 text-xs font-semibold outline-none">
+                    <option value="THIS_MONTH" selected>Bulan Ini</option>
+                    <option value="TODAY">Hari Ini</option>
+                    <option value="LAST_7_DAYS">7 Hari Terakhir</option>
+                    <option value="LAST_MONTH">Bulan Lalu</option>
+                    <option value="THIS_YEAR">Tahun Ini</option>
+                    <option value="ALL">Semua Waktu</option>
+                    <option value="CUSTOM">Custom Tanggal</option>
+                </select>
+
+                <div id="custom-date-range" class="hidden flex flex-wrap items-center gap-2">
+                    <input type="date" id="filter-date-start" onchange="renderReport()"
+                        class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold outline-none">
+                    <span class="text-xs text-slate-400">s/d</span>
+                    <input type="date" id="filter-date-end" onchange="renderReport()"
+                        class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold outline-none">
                 </div>
-                <p id="kpi-today-revenue" class="font-display font-extrabold text-xl sm:text-2xl text-emerald-600">Rp 0</p>
-                <p id="kpi-today-count" class="text-[11px] text-slate-400">0 pesanan selesai</p>
             </div>
 
-            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs space-y-2">
+            <div class="text-xs font-semibold text-slate-500">
+                Menampilkan <span id="filtered-order-count" class="font-bold text-slate-900">0</span> transaksi
+            </div>
+        </section>
+
+        <!-- 1. KPI UTAMA: TOTAL, REGULER, PO, & RATA-RATA ORDER -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <!-- Total Omzet Selesai -->
+            <div class="print-card bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-2">
                 <div class="flex items-start justify-between gap-2">
-                    <p class="text-xs font-semibold text-slate-500">Omzet Bulan Ini</p>
-                    <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm">
+                    <p class="text-xs font-semibold text-slate-500">Total Omzet (Selesai)</p>
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm shrink-0">
+                        <i class="fa-solid fa-wallet"></i>
+                    </div>
+                </div>
+                <div>
+                    <p id="kpi-total-revenue" class="font-display font-extrabold text-2xl text-emerald-600">Rp 0</p>
+                    <p id="kpi-avg-order" class="text-[11px] font-medium text-slate-400 mt-0.5">Rata-rata: Rp 0 / order</p>
+                </div>
+            </div>
+
+            <!-- Omzet Reguler -->
+            <div class="print-card bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-2">
+                <div class="flex items-start justify-between gap-2">
+                    <p class="text-xs font-semibold text-slate-500">Omzet Reguler</p>
+                    <div class="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-sm shrink-0">
+                        <i class="fa-solid fa-bolt"></i>
+                    </div>
+                </div>
+                <div>
+                    <p id="kpi-reguler-revenue" class="font-display font-extrabold text-2xl text-slate-900">Rp 0</p>
+                    <p id="kpi-reguler-count" class="text-[11px] font-medium text-slate-400 mt-0.5">0 pesanan selesai</p>
+                </div>
+            </div>
+
+            <!-- Omzet Pre-Order (PO) -->
+            <div class="print-card bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-2">
+                <div class="flex items-start justify-between gap-2">
+                    <p class="text-xs font-semibold text-slate-500">Omzet Pre-Order (PO)</p>
+                    <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm shrink-0">
                         <i class="fa-solid fa-calendar-check"></i>
                     </div>
                 </div>
-                <p id="kpi-month-revenue" class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">Rp 0</p>
-                <p id="kpi-month-count" class="text-[11px] text-slate-400">0 pesanan selesai</p>
+                <div>
+                    <p id="kpi-po-revenue" class="font-display font-extrabold text-2xl text-indigo-600">Rp 0</p>
+                    <p id="kpi-po-count" class="text-[11px] font-medium text-slate-400 mt-0.5">0 pesanan selesai</p>
+                </div>
             </div>
 
-            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs space-y-2">
+            <!-- Rekap Ongkir & Diskon Kupon -->
+            <div class="print-card bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-2">
                 <div class="flex items-start justify-between gap-2">
-                    <p class="text-xs font-semibold text-slate-500">Rata-rata Nilai Order</p>
-                    <div class="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-sm">
-                        <i class="fa-solid fa-receipt"></i>
+                    <p class="text-xs font-semibold text-slate-500">Ongkir & Diskon Kupon</p>
+                    <div class="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center text-sm shrink-0">
+                        <i class="fa-solid fa-ticket"></i>
                     </div>
                 </div>
-                <p id="kpi-avg-order" class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">Rp 0</p>
-                <p class="text-[11px] text-slate-400">Per transaksi selesai</p>
-            </div>
-
-            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs space-y-2">
-                <div class="flex items-start justify-between gap-2">
-                    <p class="text-xs font-semibold text-slate-500">Total Pesanan Selesai</p>
-                    <div class="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center text-sm">
-                        <i class="fa-solid fa-circle-check"></i>
-                    </div>
+                <div class="space-y-0.5">
+                    <p class="text-xs font-bold text-slate-700 flex justify-between">
+                        <span class="text-slate-500 font-medium">Ongkir:</span>
+                        <span id="kpi-total-shipping">Rp 0</span>
+                    </p>
+                    <p class="text-xs font-bold text-rose-600 flex justify-between">
+                        <span class="text-slate-500 font-medium">Diskon:</span>
+                        <span id="kpi-total-discount">- Rp 0</span>
+                    </p>
                 </div>
-                <p id="kpi-total-completed" class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">0</p>
-                <p id="kpi-total-revenue" class="text-[11px] text-slate-400">Total: Rp 0</p>
             </div>
         </section>
 
-        <!-- Charts & Top 5 Menu -->
-        <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <!-- Grafik Tren Omzet 7 Hari Terakhir -->
-            <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs">
-                <div class="flex items-center justify-between mb-4">
-                    <div>
-                        <h2 class="font-display font-bold text-base text-slate-900">Tren Omzet 7 Hari Terakhir</h2>
-                        <p class="text-xs text-slate-500">Berdasarkan pesanan berstatus Selesai.</p>
-                    </div>
+        <!-- 3. REKAP PESANAN SELESAI & DIBATALKAN -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            <div class="print-card bg-emerald-50/70 rounded-2xl p-4 border border-emerald-200/80 flex items-center justify-between gap-3">
+                <div>
+                    <p class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Pesanan Selesai</p>
+                    <p id="recap-completed-count" class="font-display font-extrabold text-2xl text-emerald-800 mt-0.5">0</p>
+                    <p id="recap-completed-pct" class="text-[11px] font-semibold text-emerald-600">0% dari total transaksi</p>
                 </div>
-                <div class="relative h-64 w-full">
-                    <canvas id="revenue-chart"></canvas>
+                <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-circle-check"></i>
                 </div>
             </div>
 
-            <!-- Tabel Top 5 Menu Terlaris -->
-            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col">
-                <div class="mb-4">
-                    <h2 class="font-display font-bold text-base text-slate-900">Top 5 Menu Terlaris</h2>
-                    <p class="text-xs text-slate-500">Berdasarkan jumlah porsi terjual.</p>
+            <div class="print-card bg-amber-50/70 rounded-2xl p-4 border border-amber-200/80 flex items-center justify-between gap-3">
+                <div>
+                    <p class="text-xs font-bold text-amber-700 uppercase tracking-wider">Menunggu Diproses</p>
+                    <p id="recap-incoming-count" class="font-display font-extrabold text-2xl text-amber-800 mt-0.5">0</p>
+                    <p id="recap-incoming-pct" class="text-[11px] font-semibold text-amber-600">0% dari total transaksi</p>
                 </div>
-                <div class="overflow-x-auto flex-1">
-                    <table class="w-full text-left text-xs">
-                        <thead class="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-100">
-                            <tr>
-                                <th class="pb-2 font-bold">Menu</th>
-                                <th class="pb-2 font-bold text-right">Porsi</th>
-                            </tr>
-                        </thead>
-                        <tbody id="top-menus-tbody" class="divide-y divide-slate-100"></tbody>
-                    </table>
+                <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-clock"></i>
+                </div>
+            </div>
+
+            <div class="print-card bg-rose-50/70 rounded-2xl p-4 border border-rose-200/80 flex items-center justify-between gap-3">
+                <div>
+                    <p class="text-xs font-bold text-rose-700 uppercase tracking-wider">Pesanan Dibatalkan</p>
+                    <p id="recap-cancelled-count" class="font-display font-extrabold text-2xl text-rose-800 mt-0.5">0</p>
+                    <p id="recap-cancelled-pct" class="text-[11px] font-semibold text-rose-600">0% dari total transaksi</p>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-circle-xmark"></i>
                 </div>
             </div>
         </section>
+
+        <!-- CHARTS: TREN OMZET HARIAN & PERBANDINGAN REGULER VS PO -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="print-card lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs">
+                <h2 class="font-display font-bold text-sm text-slate-900 mb-3">Tren Omzet Harian (Pesanan Selesai)</h2>
+                <div class="h-64 relative">
+                    <canvas id="revenue-trend-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="print-card bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col">
+                <h2 class="font-display font-bold text-sm text-slate-900 mb-3">Proporsi Omzet: Reguler vs PO</h2>
+                <div class="h-52 relative flex-1 flex items-center justify-center">
+                    <canvas id="reguler-po-chart"></canvas>
+                </div>
+                <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-around text-xs font-bold">
+                    <span class="flex items-center gap-1.5 text-slate-700">
+                        <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+                        Reguler: <span id="chart-reguler-pct">0%</span>
+                    </span>
+                    <span class="flex items-center gap-1.5 text-slate-700">
+                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+                        PO: <span id="chart-po-pct">0%</span>
+                    </span>
+                </div>
+            </div>
+        </section>
+
+        <!-- TOP MENU TERLARIS -->
+        <section class="print-card bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-2">
+                <h2 class="font-display font-bold text-sm text-slate-900">Top 10 Menu Terlaris (Pesanan Selesai)</h2>
+                <span id="top-menu-total-portions" class="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold">0 porsi terjual</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px]">
+                        <tr>
+                            <th class="py-3 px-4 font-bold w-12">#</th>
+                            <th class="py-3 px-4 font-bold">Nama Menu</th>
+                            <th class="py-3 px-4 font-bold">Jenis</th>
+                            <th class="py-3 px-4 font-bold text-right">Terjual</th>
+                            <th class="py-3 px-4 font-bold text-right">Omzet Menu</th>
+                        </tr>
+                    </thead>
+                    <tbody id="top-menu-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </section>
+
     </main>
 
     <script>
         const STORAGE_KEYS = {
             CONFIG: 'dapur_nusantara_config_v1',
-            ORDERS: 'dapur_nusantara_orders_v1'
+            ORDERS: 'dapur_nusantara_orders_v1',
+            MENU: 'dapur_nusantara_menu_v1'
         };
 
+        const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxmkdIY-jzzSGpjE7QwsOg8NX2q8F_tznOx-9fBRiUFM6xYq73lea3A834gXndPl3DB/exec';
+
+        let allOrders = [];
         let storeConfig = {};
-        let reportOrders = [];
-        let revenueChart = null;
+        let menuItems = [];
+        let trendChart = null;
+        let poChart = null;
 
         function formatRupiah(num) {
             return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
         }
 
-        function getOrderDate(o) {
-            const match = String(o.id || '').match(/(\d{10,13})/);
+        function showToast(msg, type = 'success') {
+            const c = document.getElementById('toast-container');
+            if (!c) return;
+            const el = document.createElement('div');
+            el.className = `${type === 'error' ? 'bg-red-600' : 'bg-slate-900'} text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs font-semibold flex items-center gap-2`;
+            el.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check text-emerald-400'}"></i><span>${msg}</span>`;
+            c.appendChild(el);
+            setTimeout(() => el.remove(), 3000);
+        }
+
+        function loadLocalData() {
+            try {
+                storeConfig = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG) || '{}') || {};
+            } catch (_) { storeConfig = {}; }
+            try {
+                const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS) || '[]');
+                allOrders = Array.isArray(parsed) ? parsed : [];
+            } catch (_) { allOrders = []; }
+            try {
+                const parsedMenu = JSON.parse(localStorage.getItem(STORAGE_KEYS.MENU) || '[]');
+                menuItems = Array.isArray(parsedMenu) ? parsedMenu : [];
+            } catch (_) { menuItems = []; }
+
+            const name = storeConfig.storeName || 'Dapur Nusantara';
+            document.title = `Laporan Penjualan - ${name}`;
+            const titleEl = document.getElementById('report-store-name');
+            const printEl = document.getElementById('print-title');
+            if (titleEl) titleEl.textContent = `Laporan - ${name}`;
+            if (printEl) printEl.textContent = `Laporan Penjualan - ${name}`;
+        }
+
+        function isOrderPO(order) {
+            if (order && order.isPO) return true;
+            if (!order || !Array.isArray(order.items)) return false;
+            return order.items.some(it => {
+                if (it.isPO || String(it.name || '').includes('[PO]')) return true;
+                const matched = menuItems.find(m =>
+                    (it.menuId && String(m.id) === String(it.menuId)) ||
+                    String(m.name || '').toLowerCase() === String(it.name || '').toLowerCase()
+                );
+                return Boolean(matched && matched.isPO);
+            });
+        }
+
+        function getOrderDateObj(o) {
+            const match = String(o?.id || '').match(/(\d{10,13})/);
             if (match) {
                 const ts = Number(match[1]);
                 const d = new Date(match[1].length === 10 ? ts * 1000 : ts);
                 if (!isNaN(d.getTime())) return d;
             }
-            const parsed = new Date(o.createdAt);
-            return isNaN(parsed.getTime()) ? new Date() : parsed;
+            const parsed = new Date(o?.createdAt);
+            return isNaN(parsed.getTime()) ? null : parsed;
         }
 
-        function dateKey(d) {
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        function toDateKey(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
         }
 
-        function loadLocal() {
-            try { storeConfig = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG) || '{}'); } catch (e) { storeConfig = {}; }
-            try { reportOrders = JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS) || '[]'); } catch (e) { reportOrders = []; }
-            if (storeConfig.storeName) {
-                document.getElementById('report-store-name').textContent = `Laporan • ${storeConfig.storeName}`;
+        function handlePeriodChange() {
+            const p = document.getElementById('filter-period').value;
+            const rangeDiv = document.getElementById('custom-date-range');
+            rangeDiv.classList.toggle('hidden', p !== 'CUSTOM');
+            if (p === 'CUSTOM') {
+                const startEl = document.getElementById('filter-date-start');
+                const endEl = document.getElementById('filter-date-end');
+                const today = toDateKey(new Date());
+                if (!startEl.value) startEl.value = today;
+                if (!endEl.value) endEl.value = today;
             }
+            renderReport();
         }
 
-        function fetchViaJSONP(url) {
-            return new Promise((resolve, reject) => {
-                const cbName = '__rep_cb_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
-                const script = document.createElement('script');
-                const timer = setTimeout(() => { cleanup(); reject(new Error('Timeout')); }, 10000);
-                function cleanup() {
-                    clearTimeout(timer);
-                    delete window[cbName];
-                    if (script.parentNode) script.parentNode.removeChild(script);
-                }
-                window[cbName] = (data) => { cleanup(); resolve(data); };
-                const sep = url.includes('?') ? '&' : '?';
-                script.src = `${url}${sep}sheet=laporan&callback=${cbName}&_=${Date.now()}`;
-                script.onerror = () => { cleanup(); reject(new Error('JSONP failed')); };
-                document.body.appendChild(script);
-            });
-        }
-
-        async function syncReportFromCloud() {
-            const url = (storeConfig.sheetApiUrl || '').trim();
-            if (!url) return;
-            const btn = document.getElementById('btn-sync-report');
-            if (btn) btn.disabled = true;
-            try {
-                const sep = url.includes('?') ? '&' : '?';
-                let data = null;
-                try {
-                    const res = await fetch(`${url}${sep}sheet=laporan`, { method: 'GET', redirect: 'follow' });
-                    data = JSON.parse(await res.text());
-                } catch (_) {
-                    data = await fetchViaJSONP(url);
-                }
-                if (data && data.ok && Array.isArray(data.orders)) {
-                    reportOrders = data.orders;
-                    document.getElementById('report-source-label').textContent = 'Google Sheets (Sheet Laporan)';
-                    document.getElementById('report-last-updated').textContent = 'Diperbarui: ' + new Date().toLocaleTimeString('id-ID');
-                    renderDashboard();
-                }
-            } catch (err) {
-                console.warn('Gagal sinkron sheet Laporan:', err);
-            } finally {
-                if (btn) btn.disabled = false;
+        function getPeriodLabel(p) {
+            const map = {
+                TODAY: 'Hari Ini',
+                LAST_7_DAYS: '7 Hari Terakhir',
+                THIS_MONTH: 'Bulan Ini',
+                LAST_MONTH: 'Bulan Lalu',
+                THIS_YEAR: 'Tahun Ini',
+                ALL: 'Semua Waktu'
+            };
+            if (p === 'CUSTOM') {
+                const s = document.getElementById('filter-date-start').value || '-';
+                const e = document.getElementById('filter-date-end').value || '-';
+                return `${s} s/d ${e}`;
             }
+            return map[p] || 'Semua Waktu';
         }
 
-        function renderDashboard() {
-            const completed = reportOrders.filter(o => o.status === 'completed');
+        function getFilteredOrders() {
+            const p = document.getElementById('filter-period').value;
             const now = new Date();
-            const todayKey = dateKey(now);
+            const todayKey = toDateKey(now);
+            const startCustom = document.getElementById('filter-date-start').value;
+            const endCustom = document.getElementById('filter-date-end').value;
 
-            const todayOrders = completed.filter(o => dateKey(getOrderDate(o)) === todayKey);
-            const todayRev = todayOrders.reduce((s, o) => s + Number(o.total || 0), 0);
-
-            const monthOrders = completed.filter(o => {
-                const d = getOrderDate(o);
-                return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+            return allOrders.filter(o => {
+                if (p === 'ALL') return true;
+                const d = getOrderDateObj(o);
+                if (!d) return false;
+                const dk = toDateKey(d);
+                if (p === 'TODAY') return dk === todayKey;
+                if (p === 'LAST_7_DAYS') {
+                    const diffDays = (now.setHours(0,0,0,0) - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000;
+                    return diffDays >= 0 && diffDays <= 6;
+                }
+                if (p === 'THIS_MONTH') {
+                    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+                }
+                if (p === 'LAST_MONTH') {
+                    const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+                    return d.getFullYear() === lm.getFullYear() && d.getMonth() === lm.getMonth();
+                }
+                if (p === 'THIS_YEAR') {
+                    return d.getFullYear() === now.getFullYear();
+                }
+                if (p === 'CUSTOM') {
+                    if (startCustom && dk < startCustom) return false;
+                    if (endCustom && dk > endCustom) return false;
+                    return true;
+                }
+                return true;
             });
-            const monthRev = monthOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+        }
 
-            const totalRev = completed.reduce((s, o) => s + Number(o.total || 0), 0);
+        function renderReport() {
+            const period = document.getElementById('filter-period').value;
+            const printSub = document.getElementById('print-period-subtitle');
+            if (printSub) printSub.textContent = `Periode: ${getPeriodLabel(period)} • Dicetak: ${new Date().toLocaleString('id-ID')}`;
+
+            const filtered = getFilteredOrders();
+            document.getElementById('filtered-order-count').textContent = filtered.length;
+
+            const completed = filtered.filter(o => o.status === 'completed');
+            const incoming = filtered.filter(o => o.status === 'incoming');
+            const cancelled = filtered.filter(o => o.status === 'cancelled');
+
+            let totalRev = 0;
+            let regulerRev = 0;
+            let regulerCount = 0;
+            let poRev = 0;
+            let poCount = 0;
+            let totalShipping = 0;
+            let totalDiscount = 0;
+
+            const dailyRevMap = new Map();
+            const menuMap = new Map();
+            let totalPortions = 0;
+
+            completed.forEach(o => {
+                const amt = Number(o.total || 0);
+                totalRev += amt;
+                totalShipping += Number(o.shippingFee || 0);
+                totalDiscount += Number(o.discount || 0);
+
+                if (isOrderPO(o)) {
+                    poRev += amt;
+                    poCount++;
+                } else {
+                    regulerRev += amt;
+                    regulerCount++;
+                }
+
+                const d = getOrderDateObj(o);
+                if (d) {
+                    const dk = toDateKey(d);
+                    dailyRevMap.set(dk, (dailyRevMap.get(dk) || 0) + amt);
+                }
+
+                (Array.isArray(o.items) ? o.items : []).forEach(it => {
+                    const cleanName = String(it.name || 'Menu').replace(/^\[PO\]\s*/i, '').trim();
+                    const qty = Number(it.qty || 1);
+                    const sub = Number(it.subtotal || 0);
+                    const itemPo = Boolean(it.isPO || String(it.name || '').includes('[PO]'));
+                    totalPortions += qty;
+                    const existing = menuMap.get(cleanName) || { name: cleanName, qty: 0, revenue: 0, isPO: itemPo };
+                    existing.qty += qty;
+                    existing.revenue += sub;
+                    if (itemPo) existing.isPO = true;
+                    menuMap.set(cleanName, existing);
+                });
+            });
+
             const avgOrder = completed.length > 0 ? Math.round(totalRev / completed.length) : 0;
+            const totalTx = filtered.length;
+            const pct = (n) => totalTx > 0 ? Math.round((n / totalTx) * 100) : 0;
 
-            document.getElementById('kpi-today-revenue').textContent = formatRupiah(todayRev);
-            document.getElementById('kpi-today-count').textContent = `${todayOrders.length} pesanan selesai`;
-            document.getElementById('kpi-month-revenue').textContent = formatRupiah(monthRev);
-            document.getElementById('kpi-month-count').textContent = `${monthOrders.length} pesanan selesai`;
-            document.getElementById('kpi-avg-order').textContent = formatRupiah(avgOrder);
-            document.getElementById('kpi-total-completed').textContent = completed.length;
-            document.getElementById('kpi-total-revenue').textContent = `Total: ${formatRupiah(totalRev)}`;
+            // KPI Cards
+            document.getElementById('kpi-total-revenue').textContent = formatRupiah(totalRev);
+            document.getElementById('kpi-avg-order').textContent = `Rata-rata: ${formatRupiah(avgOrder)} / order`;
+            document.getElementById('kpi-reguler-revenue').textContent = formatRupiah(regulerRev);
+            document.getElementById('kpi-reguler-count').textContent = `${regulerCount} pesanan selesai`;
+            document.getElementById('kpi-po-revenue').textContent = formatRupiah(poRev);
+            document.getElementById('kpi-po-count').textContent = `${poCount} pesanan selesai`;
+            document.getElementById('kpi-total-shipping').textContent = formatRupiah(totalShipping);
+            document.getElementById('kpi-total-discount').textContent = `- ${formatRupiah(totalDiscount)}`;
 
-            // Tren 7 hari terakhir
-            const labels = [];
-            const totals = [];
-            for (let i = 6; i >= 0; i--) {
-                const d = new Date(now);
-                d.setDate(now.getDate() - i);
-                const key = dateKey(d);
-                labels.push(d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }));
-                const sum = completed
-                    .filter(o => dateKey(getOrderDate(o)) === key)
-                    .reduce((s, o) => s + Number(o.total || 0), 0);
-                totals.push(sum);
+            // Rekap Status
+            document.getElementById('recap-completed-count').textContent = completed.length;
+            document.getElementById('recap-completed-pct').textContent = `${pct(completed.length)}% dari total transaksi`;
+            document.getElementById('recap-incoming-count').textContent = incoming.length;
+            document.getElementById('recap-incoming-pct').textContent = `${pct(incoming.length)}% dari total transaksi`;
+            document.getElementById('recap-cancelled-count').textContent = cancelled.length;
+            document.getElementById('recap-cancelled-pct').textContent = `${pct(cancelled.length)}% dari total transaksi`;
+
+            // Top Menu Table
+            document.getElementById('top-menu-total-portions').textContent = `${totalPortions} porsi terjual`;
+            const topMenus = Array.from(menuMap.values()).sort((a, b) => b.qty - a.qty).slice(0, 10);
+            const tbody = document.getElementById('top-menu-tbody');
+            if (topMenus.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-slate-400">Belum ada penjualan selesai pada periode ini.</td></tr>`;
+            } else {
+                tbody.innerHTML = topMenus.map((m, idx) => `
+                    <tr class="hover:bg-slate-50/70">
+                        <td class="py-3 px-4 font-bold text-slate-400">${idx + 1}</td>
+                        <td class="py-3 px-4 font-bold text-slate-900">${m.name}</td>
+                        <td class="py-3 px-4">
+                            ${m.isPO
+                                ? '<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">PO</span>'
+                                : '<span class="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold">Reguler</span>'}
+                        </td>
+                        <td class="py-3 px-4 text-right font-bold text-slate-800">${m.qty} porsi</td>
+                        <td class="py-3 px-4 text-right font-bold text-emerald-600">${formatRupiah(m.revenue)}</td>
+                    </tr>
+                `).join('');
             }
 
-            const ctx = document.getElementById('revenue-chart').getContext('2d');
-            if (revenueChart) revenueChart.destroy();
-            revenueChart = new Chart(ctx, {
-                type: 'bar',
+            renderCharts(dailyRevMap, regulerRev, poRev);
+        }
+
+        function renderCharts(dailyRevMap, regulerRev, poRev) {
+            // 1. Trend Chart
+            const sortedKeys = Array.from(dailyRevMap.keys()).sort();
+            const labels = sortedKeys.map(k => {
+                const [y, m, d] = k.split('-');
+                return `${d}/${m}`;
+            });
+            const values = sortedKeys.map(k => dailyRevMap.get(k));
+
+            const trendCtx = document.getElementById('revenue-trend-chart');
+            if (trendChart) trendChart.destroy();
+            trendChart = new Chart(trendCtx, {
+                type: 'line',
                 data: {
-                    labels,
+                    labels: labels.length ? labels : ['-'],
                     datasets: [{
                         label: 'Omzet (Rp)',
-                        data: totals,
-                        backgroundColor: 'rgba(16, 185, 129, 0.85)',
-                        borderRadius: 8,
-                        maxBarThickness: 42
+                        data: values.length ? values : [0],
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                        borderWidth: 2.5,
+                        fill: true,
+                        tension: 0.35,
+                        pointRadius: 3.5
                     }]
                 },
                 options: {
@@ -289,41 +552,115 @@
                         y: {
                             beginAtZero: true,
                             ticks: {
-                                callback: v => 'Rp ' + Number(v).toLocaleString('id-ID')
+                                callback: v => 'Rp ' + Number(v).toLocaleString('id-ID'),
+                                font: { size: 10 }
+                            }
+                        },
+                        x: { ticks: { font: { size: 10 } } }
+                    }
+                }
+            });
+
+            // 2. Doughnut Reguler vs PO
+            const sumBoth = regulerRev + poRev;
+            const regPct = sumBoth > 0 ? Math.round((regulerRev / sumBoth) * 100) : 0;
+            const poPct = sumBoth > 0 ? Math.round((poRev / sumBoth) * 100) : 0;
+            document.getElementById('chart-reguler-pct').textContent = `${regPct}%`;
+            document.getElementById('chart-po-pct').textContent = `${poPct}%`;
+
+            const poCtx = document.getElementById('reguler-po-chart');
+            if (poChart) poChart.destroy();
+            poChart = new Chart(poCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Reguler', 'Pre-Order (PO)'],
+                    datasets: [{
+                        data: sumBoth > 0 ? [regulerRev, poRev] : [1, 0],
+                        backgroundColor: sumBoth > 0 ? ['#f97316', '#4f46e5'] : ['#e2e8f0', '#e2e8f0'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            enabled: sumBoth > 0,
+                            callbacks: {
+                                label: (ctx) => `${ctx.label}: ${formatRupiah(ctx.raw)}`
                             }
                         }
                     }
                 }
             });
-
-            // Top 5 Menu Terlaris
-            const menuMap = new Map();
-            completed.forEach(o => {
-                (Array.isArray(o.items) ? o.items : []).forEach(it => {
-                    const name = String(it.name || 'Menu').trim();
-                    menuMap.set(name, (menuMap.get(name) || 0) + Number(it.qty || 1));
-                });
-            });
-            const top5 = Array.from(menuMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
-            const tbody = document.getElementById('top-menus-tbody');
-            if (top5.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="2" class="py-8 text-center text-slate-400">Belum ada data penjualan.</td></tr>`;
-            } else {
-                tbody.innerHTML = top5.map(([name, qty], i) => `
-                    <tr>
-                        <td class="py-2.5 pr-2 font-semibold text-slate-800">
-                            <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold mr-1.5">${i + 1}</span>
-                            ${name}
-                        </td>
-                        <td class="py-2.5 text-right font-extrabold text-emerald-600">${qty}x</td>
-                    </tr>
-                `).join('');
-            }
         }
 
-        loadLocal();
-        renderDashboard();
-        syncReportFromCloud();
+        function exportReportToExcel() {
+            if (typeof XLSX === 'undefined') {
+                showToast('Library Excel belum siap.', 'error');
+                return;
+            }
+            const filtered = getFilteredOrders();
+            if (filtered.length === 0) {
+                showToast('Tidak ada data untuk diexport.', 'error');
+                return;
+            }
+            const rows = filtered.map(o => ({
+                ID_Pesanan: o.id || '',
+                Tanggal: o.createdAt || '',
+                Status: o.status || '',
+                Jenis: isOrderPO(o) ? 'PO' : 'Reguler',
+                Nama_Pemesan: o.customerName || '',
+                No_WA: o.customerPhone || '',
+                Tipe: o.orderType || '',
+                Pembayaran: o.paymentMethod || '',
+                Kupon: o.couponCode || '',
+                Diskon: Number(o.discount || 0),
+                Ongkir: Number(o.shippingFee || 0),
+                Total: Number(o.total || 0),
+                Alasan_Batal: o.cancelReason || ''
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Laporan_Penjualan');
+            const period = document.getElementById('filter-period').value;
+            XLSX.writeFile(wb, `Laporan_${period}_${toDateKey(new Date())}.xlsx`);
+            showToast('File Excel laporan berhasil diunduh!');
+        }
+
+        async function syncReportFromCloud(showMsg = false) {
+            const url = (storeConfig.sheetApiUrl || DEFAULT_SHEET_URL || '').trim();
+            const label = document.getElementById('report-source-label');
+            if (!url) {
+                if (label) label.textContent = 'Data lokal browser';
+                renderReport();
+                return;
+            }
+            try {
+                const sep = url.includes('?') ? '&' : '?';
+                const res = await fetch(`${url}${sep}sheet=laporan&_=${Date.now()}`, { method: 'GET', redirect: 'follow' });
+                const data = JSON.parse(await res.text());
+                if (data && data.ok && Array.isArray(data.orders)) {
+                    allOrders = data.orders;
+                    if (label) label.textContent = `Arsip Cloud: Sheet "Laporan" (${allOrders.length} data)`;
+                    renderReport();
+                    if (showMsg) showToast(`Berhasil memuat ${allOrders.length} transaksi dari sheet Laporan!`);
+                    return;
+                }
+            } catch (err) {
+                if (showMsg) showToast('Gagal terhubung ke Cloud, menampilkan data lokal.', 'error');
+            }
+            if (label) label.textContent = `Data lokal browser (${allOrders.length} data)`;
+            renderReport();
+        }
+
+        // Boot
+        loadLocalData();
+        renderReport();
+        syncReportFromCloud(false);
     </script>
 </body>
 </html>
