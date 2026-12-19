@@ -1608,6 +1608,8 @@
             const drawer = document.getElementById('cart-checkout-drawer');
             drawer.classList.remove('hidden');
             drawer.classList.add('flex');
+            const submitBtn = document.getElementById('btn-submit-wa');
+            if (submitBtn) submitBtn.disabled = cart.length === 0;
             updateCartUI();
         }
 
@@ -1800,11 +1802,25 @@
             const orderType = document.querySelector('input[name="orderType"]:checked')?.value || 'Delivery (Antar ke Alamat)';
             const isPickup = orderType.includes('Pickup');
             const addressInput = document.getElementById('checkout-address');
-            if (addressInput) addressInput.required = !isPickup;
+            if (addressInput) {
+                addressInput.required = !isPickup;
+                if (isPickup) addressInput.value = addressInput.value || '';
+            }
 
             const scheduleType = document.getElementById('checkout-schedule-type')?.value || 'asap';
             const customTimeInput = document.getElementById('checkout-custom-time');
-            if (customTimeInput) customTimeInput.required = (scheduleType === 'scheduled');
+            if (customTimeInput) {
+                customTimeInput.required = (scheduleType === 'scheduled');
+                if (scheduleType !== 'scheduled') {
+                    customTimeInput.classList.add('hidden');
+                    customTimeInput.removeAttribute('required');
+                }
+            }
+
+            const dateInput = document.getElementById('checkout-schedule-date');
+            if (dateInput && !dateInput.value) {
+                dateInput.value = getMinScheduleDate();
+            }
 
             if (typeof form.reportValidity === 'function' && !form.reportValidity()) {
                 return;
@@ -1964,8 +1980,19 @@
 
             cart = [];
             appliedCoupon = null;
+            const checkoutForm = document.getElementById('checkout-form');
+            if (checkoutForm) checkoutForm.reset();
             const cpnInput = document.getElementById('checkout-coupon-input');
             if (cpnInput) cpnInput.value = '';
+            const customTimeEl = document.getElementById('checkout-custom-time');
+            if (customTimeEl) {
+                customTimeEl.classList.add('hidden');
+                customTimeEl.required = false;
+                customTimeEl.removeAttribute('required');
+            }
+            const errTimeEl = document.getElementById('schedule-time-error');
+            if (errTimeEl) errTimeEl.classList.add('hidden');
+            toggleOrderTypeFields();
             saveCart();
             updateCartUI();
             closeCartDrawer();
